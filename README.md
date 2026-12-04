@@ -1,103 +1,115 @@
-# Système Expert d'Orientation Universitaire Post-Bac (Maroc) 🎓
+# Système Expert d'Orientation Universitaire Post-Bac (Maroc)
 
 **Module :** Fondements Avancés de l'Intelligence Artificielle (Master IA – S1)  
 **Enseignante :** Pr. Hasna ELALAOUI  
-**Année universitaire :** 2026-2027  
+**Année universitaire :** 2026-2027
 
 ---
 
-## 🌟 Présentation du Projet
+## Présentation
 
-Ce projet implémente un **système expert d'aide à l'orientation post-baccalauréat au Maroc**, conçu pour délivrer des conseils d'orientation **personnalisés**, **explicables** et **hiérarchisés**.
+Ce projet implémente un **système expert hybride (SWI-Prolog + Streamlit)** d'aide à l'orientation post-baccalauréat au Maroc. Le moteur symbolique en Prolog constitue la source unique de vérité pour l'éligibilité, le classement, le scoring et l'explicabilité (XAI) sur une base de **100 formations réelles réparties dans 24 villes du Maroc**.
 
-Le système analyse le profil complet de l'élève (série de bac, moyenne générale, notes par matière clé, centres d'intérêt professionnels, contraintes de ville, budget annuel, préférence public/privé) et interroge une base de connaissances de **100 formations post-bac réelles au Maroc**.
-
-Il classe les recommandations en trois catégories de risque et d'adéquation :
-* 🟢 **Sûr :** Accès ouvert garanti (FSJES, FLSH, FS) ou formations professionnalisantes courtes assurées (BTS, OFPPT, EST) avec marge confortable.
-* 🔵 **Réaliste :** Profil académique solide au-dessus du seuil indicatif avec équilibre entre matières clés et débouchés.
-* 🟠 **Ambitieux :** Filières sélectives d'excellence à concours éliminatoire (CPGE, Médecine, Architecture ENA) ou seuil indicatif très proche de la moyenne de l'élève.
-
-Chaque suggestion s'accompagne d'une **justification pédagogique transparente** (points forts, alertes sur les matières fragiles, mobilité de ville et alternative de repli sécurisée en cas d'échec).
+### Points clés de l'architecture
+- **Filtrage strict avant classement (`est_eligible_profil/6`) :** Série du Bac acceptée, appartenance stricte aux villes sélectionnées (`est_eligible_ville/2` en logique OU ; liste vide = toutes les villes), budget maximal, préférence `public` / `prive` / `indifferent` et plancher d'admissibilité (`Moyenne >= Seuil - 1,5` pour les filières sélectives). Rétrocompatibilité préservée avec `est_eligible_profil/5`.
+- **Scoring normalisé sur 100 points (`calculer_score_detaille/9`) :**
+  - **Centres d'intérêt & débouchés :** `0 à 40 pts` (avec taxonomie de synonymes `synonyme_interet/2`).
+  - **Positionnement académique & sélectivité :** `0 à 25 pts`.
+  - **Maîtrise des matières clés :** `0 à 20 pts` (plafonné sous la base neutre à `<= 9/20` si aucune matière clé n'est évaluée, sans équivalence implicite).
+  - **Localisation :** `15 pts` si la ville fait partie des villes choisies, `10 pts` si aucune contrainte géographique n'est imposée.
+- **Catégorisation (`evaluer_categorie/5`) :** `Sûr`, `Réaliste`, `Ambitieux` et `Hors portée`.
+- **Explicabilité (XAI) et diagnostic :** Trace des 6 règles appliquées (`expliquer_recommandation_regles/7`), alternative de repli contextuelle non circulaire (`suggerer_repli_contextuel/3`) et diagnostic d'éligibilité/exclusion par critère (`diagnostiquer_json/6` et `diagnostiquer_json/5`).
+- **Conformité aux programmes du Bac marocain :** Matières authentiques et isolées par série (ex. `Physique-Chimie` unifiée, aucune `Informatique` ni `Français` dans les épreuves nationales du Bac ; `Français` retiré totalement de Bac SPC et déplacé dans les matières complémentaires Régional/CC pour les autres séries).
+- **Interface progressive (Streamlit) :** Vue directe des résultats essentiels (Niveau 1), détails de score et vigilance repliés (Niveau 2), trace Prolog avancée repliée (Niveau 3), graphique comparatif `40/25/20/15`, mode classement Top N ou portefeuille équilibré, panneau de diagnostic interactif et catalogue filtrable des 100 formations.
 
 ---
 
-## 📂 Structure du Répertoire
+## Structure du Projet
 
-```
+```text
 .
-├── formations.csv              # Base de données source (100 formations avec 12 attributs)
-├── build_kb.py                 # Script de conversion CSV vers faits Prolog
-├── knowledge_base.pl           # Base de faits Prolog générée automatiquement
-├── expert_system.pl            # Moteur d'inférence, règles d'éligibilité, scoring et explication
-├── app.py                      # Interface Utilisateur moderne (IHM Streamlit)
-├── requirements.txt            # Dépendances Python du projet
+├── formations.csv              # Base source (100 formations, 12 attributs)
+├── build_kb.py                 # Générateur CSV -> faits Prolog
+├── knowledge_base.pl           # Base de faits Prolog générée automatiquement (100 faits)
+├── expert_system.pl            # Moteur d'inférence, scoring XAI, repli et diagnostic JSON
+├── app.py                      # Interface Web Streamlit (devoilement progressif)
+├── run.bat                     # Lanceur rapide Windows (vérification Python/SWI-Prolog + Streamlit)
+├── requirements.txt            # Dépendances Python (streamlit, pandas, altair, pytest)
 ├── tests/
-│   └── test_expert_system.py   # Suite de tests unitaires et d'intégration (pytest)
+│   └── test_expert_system.py   # Suite de 37 tests unitaires, Prolog et UI (AppTest)
 ├── DOCUMENTATION_PROJET.md     # Documentation technique et scientifique complète
-└── README.md                   # Guide d'accueil et d'utilisation
+└── README.md                   # Guide d'utilisation et de livraison
 ```
 
 ---
 
-## 🚀 Guide d'Utilisation
+## Prérequis et Installation
 
-### Prérequis
-1. **SWI-Prolog** (installé et accessible, ex: `C:\Program Files\swipl\bin\swipl.exe`)
-2. **Python 3.10+**
+1. **Python 3.10+** (testé avec Python 3.13)
+2. **SWI-Prolog** installé et accessible dans le `PATH` (ou dans `C:\Program Files\swipl\bin\swipl.exe`) — téléchargement : [swi-prolog.org](https://www.swi-prolog.org/download/stable)
 
-### Installation des Dépendances
+Installation manuelle des dépendances Python :
+
 ```powershell
 pip install -r requirements.txt
 ```
 
-### Option 1 : Utilisation en Console Pure Prolog
+---
 
-Lancez directement le conseiller interactif dans SWI-Prolog :
+## Exécution
+
+### 1. Lancement rapide (Windows)
+
+Double-cliquez sur [run.bat](file:///C:/Users/Nouaman/Documents/M1/found_IA/projet_F-IA/Syst-me-Expert-d-Orientation-Universitaire-des-Bacheliers/run.bat) ou exécutez depuis PowerShell :
 
 ```powershell
-swipl -s expert_system.pl -g "lancer_conseiller."
+.\run.bat
 ```
 
-Le système vous posera des questions interactives sur votre Bac, votre moyenne, vos notes clés, centres d'intérêt, budget et villes, puis affichera le **Top 5 des recommandations** avec leurs explications détaillées.
+Le script vérifie Python, installe au besoin les paquets de `requirements.txt`, détecte SWI-Prolog (PATH ou chemins standards Windows), régénère `knowledge_base.pl` s'il est absent, puis démarre l'application sur `http://localhost:8501`.
 
-Vous pouvez aussi tester des requêtes directement dans le terminal Prolog :
-```prolog
-?- [expert_system].
-?- recommander_profil(sm, 16.5, [[maths, 17], [physique, 16]], [genie_logiciel, intelligence_artificielle], [casablanca, rabat], 0, public, 5).
-```
-
-### Option 2 : Lancer l'Interface Graphique (IHM Web Streamlit)
-
-Pour lancer manuellement l'application web conviviale et interactive :
+### 2. Lancement manuel Streamlit
 
 ```powershell
 streamlit run app.py
 ```
 
-L'application s'ouvre automatiquement dans votre navigateur (sur `http://localhost:8501`) avec :
-* Saisie intuitive du profil (curseurs, listes déroulantes, filtres par ville et budget).
-* Affichage des recommandations avec badges de statut colorés (Ambitieux / Réaliste / Sûr).
-* Justifications explicatives déroulantes (points forts, alertes, solutions de repli).
-* Bouton d'exportation pour télécharger la **Fiche d'Orientation Personnalisée** (Markdown).
-* Explorateur interactif avec métriques et filtres sur les 100 formations du Maroc.
-
----
-
-## 🧪 Tests et Validation de la Qualité
-
-Pour lancer la suite de tests automatisés (11 tests unitaires et d'intégration) :
+### 3. Mode Console SWI-Prolog
 
 ```powershell
-pytest tests/test_expert_system.py -v
+swipl -s expert_system.pl -g "lancer_conseiller."
+```
+
+Exemple de requête directe en Prolog :
+
+```prolog
+?- [expert_system].
+?- recommander_profil(sm, 16.5, [[maths, 17], [physique_chimie, 16]], [genie_logiciel, intelligence_artificielle], [casablanca, rabat], 1000, public, 5).
 ```
 
 ---
 
-## 🔄 Régénération de la Base de Faits Prolog
+## Tests et Vérification
 
-Si vous modifiez ou enrichissez `formations.csv`, exécutez :
+```powershell
+# Vérification statique SWI-Prolog
+swipl -s expert_system.pl -g "check, halt."
+
+# Suite complète (37 tests : données CSV, Prolog, Phase 1/2/3/3.1, programmes Bac et UI AppTest)
+pytest tests/test_expert_system.py -v
+```
+
+### Régénération de la base de connaissances
+
+Après toute modification de `formations.csv` :
 
 ```powershell
 python build_kb.py
 ```
-Cela met à jour automatiquement `knowledge_base.pl`.
+
+---
+
+## Remarques sur les Données et Livraison ZIP
+
+- **Établissements non vérifiables en l'état :** 5 libellés ISTA/BTS historiques (`IDs 94, 95, 97, 98, 100`) ont été conservés sans substitution arbitraire (détails documentés dans [DOCUMENTATION_PROJET.md](file:///C:/Users/Nouaman/Documents/M1/found_IA/projet_F-IA/Syst-me-Expert-d-Orientation-Universitaire-des-Bacheliers/DOCUMENTATION_PROJET.md)).
+- **Livraison archive ZIP :** Exclure `.git/`, `.venv/`, `venv/`, `__pycache__/`, `.pytest_cache/` et fichiers temporaires ; conserver l'ensemble des fichiers listés dans la structure ci-dessus.

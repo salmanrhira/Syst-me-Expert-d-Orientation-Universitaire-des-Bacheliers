@@ -1,202 +1,173 @@
-# 🎓 Documentation Technique et Scientifique : Système Expert d'Orientation Universitaire Post-Bac au Maroc
+# Documentation Technique et Scientifique : Système Expert d'Orientation Post-Bac (Maroc)
 
 **Module :** Fondements Avancés de l'Intelligence Artificielle (Master IA – S1)  
 **Enseignante :** Pr. Hasna ELALAOUI  
-**Année universitaire :** 2026-2027  
+**Année universitaire :** 2026-2027
 
 ---
 
 ## Table des Matières
 1. [Contexte et Problématique](#1-contexte-et-problématique)
-2. [Fondements Théoriques des Systèmes Experts](#2-fondements-théoriques-des-systèmes-experts)
-3. [Modélisation de la Base de Connaissances](#3-modélisation-de-la-base-de-connaissances)
-4. [Moteur d'Inférence et Règles Métier (Prolog)](#4-moteur-dinférence-et-règles-métier-prolog)
-5. [Architecture Logicielle Hybride](#5-architecture-logicielle-hybride)
-6. [Validation Expérimentale et Plan de Tests](#6-validation-expérimentale-et-plan-de-tests)
-7. [Guide d'Installation et d'Exécution](#7-guide-dinstallation-et-dexécution)
-8. [Perspectives d'Amélioration](#8-perspectives-damélioration)
+2. [Architecture Générale Hybride](#2-architecture-générale-hybride)
+3. [Base de Connaissances et Audit des Données](#3-base-de-connaissances-et-audit-des-données)
+4. [Moteur d'Inférence, Règles et Scoring (Prolog)](#4-moteur-dinférence-règles-et-scoring-prolog)
+5. [Explicabilité (XAI) et Diagnostic d'Éligibilité](#5-explicabilité-xai-et-diagnostic-déligibilité)
+6. [Interface Utilisateur Streamlit (Dévoilement Progressif)](#6-interface-utilisateur-streamlit-dévoilement-progressif)
+7. [Validation Expérimentale et Plan de Tests](#7-validation-expérimentale-et-plan-de-tests)
+8. [Guide d'Installation, Exécution et Livraison](#8-guide-dinstallation-exécution-et-livraison)
 
 ---
 
 ## 1. Contexte et Problématique
 
-L'orientation post-baccalauréat au Maroc représente une étape critique et anxiogène pour plus de 350 000 bacheliers chaque année. Le paysage de l'enseignement supérieur marocain est caractérisé par :
-- **Une forte hétérogénéité des modes d'admission :** Plateformes nationales (*Tawjihi*, *CursusSup*), concours écrits/oraux éliminatoires (Médecine, Architecture ENA, CPGE), sélection sur dossier, ou facultés à accès ouvert.
-- **Une multiplicité de critères déterminants :** Séries de bac acceptées, seuils indicatifs de calcul de moyenne, notes spécifiques dans les matières clés de spécialité, contraintes géographiques régionales, budgets annuels et statuts (public vs privé).
-- **Le syndrome du mauvais choix :** Le manque d'informations et l'absence de solutions de repli sécurisées conduisent souvent à des réorientations précoces ou des échecs universitaires.
+L'orientation post-baccalauréat au Maroc confronte chaque bachelier à une grande diversité de filières (classes préparatoires CPGE, écoles d'ingénieurs ENSA/ENSAM, facultés de médecine FMP/FMD, ENCG/ISCAE, FST, EST, ISPITS, ISTA/OFPPT, BTS et facultés à accès ouvert). Les décisions reposent simultanément sur des règles réglementaires strictes (série du Bac, budget, statut public/privé, localisation, seuil minimal) et sur des critères d'adéquation plus fins (affinités avec les débouchés, marge au seuil, matières clés).
 
-**Objectif du projet :** Concevoir et implémenter un **système expert d'aide à la décision explicable**, capable d'analyser le profil complet d'un bachelier et de formuler des recommandations hiérarchisées, fiables et assorties d'une justification pédagogique claire.
+L'objectif du projet est de fournir un **système expert explicable** dans lequel **SWI-Prolog** reste la source unique de vérité pour toute règle logique, filtrage, scoring, catégorisation et diagnostic, tandis que **Streamlit** assure une saisie réactive des profils et une restitution pédagogique claire.
 
 ---
 
-## 2. Fondements Théoriques des Systèmes Experts
+## 2. Architecture Générale Hybride
 
-Un système expert (SE) est un programme d'intelligence artificielle symbolique conçu pour émuler le raisonnement d'un expert humain dans un domaine cognitif spécifique et restreint.
+```text
+formations.csv (source éditable : 100 formations)
+        │  python build_kb.py
+        ▼
+knowledge_base.pl (100 faits Prolog formation/12)
+        │  :- [knowledge_base].
+        ▼
+expert_system.pl (Moteur SWI-Prolog : filtrage strict, scoring 40/25/20/15, XAI JSON)
+        ▲  subprocess (requêtes recommander_json/8 et diagnostiquer_json/6)
+        │
+app.py (IHM Streamlit : filtres par série Bac, devoilement progressif 3 niveaux, diagnostic)
+```
 
-### 2.1 Composants Fondamentaux
-1. **La Base de Faits (BF) :** Contient l'état courant du problème. Dans notre système, elle regroupe :
-   - Les faits statiques : les caractéristiques des 100 formations universitaires du Maroc (`formation/12`).
-   - Les faits dynamiques : le profil de l'élève saisi lors de la session (`profil_courant/7`).
-2. **La Base de Règles (BR) :** Contient l'expertise formalisée sous forme de clauses de Horn ($A_1 \land A_2 \land \dots \land A_n \implies C$).
-3. **Le Moteur d'Inférence (MI) :** Mécanisme d'exécution qui applique les règles aux faits par **unification**, **résolution SLD** et **retour sur trace (backtracking)**, implémenté nativement en **SWI-Prolog**.
-4. **Le Module d'Explication :** Permet au système de justifier ses conclusions (*Pourquoi cette filière ? Quels sont les risques ? Quel est le plan de secours ?*).
-
-### 2.2 Stratégie de Raisonnement (Chaînage Arrière)
-Le moteur fonctionne principalement par **chaînage arrière (backward chaining)** guidé par les buts :
-$$\text{Recommander}(\text{Profil}) \vdash \text{Filtrer}(\text{Éligibilité}) \land \text{Classer}(\text{Catégorie}) \land \text{Scorer}(\text{Score}) \land \text{TrierTopN}$$
+Ce découplage garantit qu'aucune logique d'éligibilité, de calcul de score ou de classification n'est dupliquée en Python.
 
 ---
 
-## 3. Modélisation de la Base de Connaissances
+## 3. Base de Connaissances et Audit des Données
 
-La base de connaissances modélise **100 formations d'excellence et de référence** couvrant l'ensemble des 12 régions du Maroc.
-
-### 3.1 Prédicat Fondamental `formation/12`
-Dans `knowledge_base.pl`, chaque formation est formalisée par la structure unifiée suivante :
+### 3.1 Schéma du prédicat `formation/12`
 ```prolog
 formation(Id, Nom, Type, Ville, BacsAcceptes, Seuil, MatieresCles,
           ModeSelection, DureeAnnees, Debouches, Statut, FraisAnnuels).
 ```
+- **Volume :** 100 formations couvrant 24 villes du Maroc et 33 types d'établissements (`public` / `prive`).
+- **Génération :** `build_kb.py` lit `formations.csv` (encodage UTF-8, gestion CSV standard des champs contenant des virgules), normalise les atomes Prolog et génère `knowledge_base.pl`.
 
-### 3.2 Attributs et Domaines de Valeurs
-| Attribut | Type | Description / Exemples |
-| :--- | :--- | :--- |
-| `Id` | Entier | Identifiant unique (1 à 100) |
-| `Nom` | Chaîne | Libellé officiel (ex: `'ENSA Marrakech'`, `'FMP Casablanca'`) |
-| `Type` | Atome | `ecole_ingenieur`, `prepa`, `medecine`, `commerce`, `technique`, etc. |
-| `Ville` | Atome | `casablanca`, `rabat`, `marrakech`, `fes`, `tanger`, `agadir`, etc. |
-| `BacsAcceptes` | Liste | `[sm, spc, svt]`, `[eco, tgc]`, `[toutes]`, etc. |
-| `Seuil` | Flottant | Seuil indicatif de présélection sur 20 (ex: `16.5`, `14.5`, `10.0`) |
-| `MatieresCles`| Liste | Matières déterminantes (`[maths, physique]`, `[economie, comptabilite]`) |
-| `ModeSelection`| Atome | `concours`, `tawjihi`, `cursussup`, `dossier`, `ouvert` |
-| `DureeAnnees` | Entier | Durée officielle du cursus (2, 3, 5, 6, 7 ans) |
-| `Debouches` | Liste | Métiers cibles (`[genie_logiciel, cybersecurite, intelligence_artificielle]`) |
-| `Statut` | Atome | `public` ou `prive` |
-| `FraisAnnuels`| Entier | Frais de scolarité annuels en MAD (0 pour public, 25 000 à 105 000 pour privé) |
+### 3.2 Alignement sur les programmes officiels du Baccalauréat marocain
+Un audit complet des programmes du Ministère de l'Éducation Nationale (MENPS / Massar) a conduit aux corrections suivantes :
+- **Physique-Chimie unifiée (`physique_chimie`) :** Fusion des anciennes matières séparées `physique` et `chimie` en une matière unique `Physique-Chimie` dans `formations.csv`, `knowledge_base.pl`, `app.py` et les tests.
+- **Épreuves nationales vs Régional/CC :**
+  - Les champs principaux **Notes par matière** (`MATIERES_PAR_BAC`) n'exposent plus `Français` (évalué au Régional de 1ère année et non à l'Examen National de 2ème année) pour aucune des 10 séries.
+  - Pour la série **Physique-Chimie (`spc`)**, `Informatique` et `Français` sont exclus de la liste des matières affichées.
+  - **Isolation stricte par série :** Chaque élève ne voit que les matières nationales de sa série et, dans l'expander optionnel, uniquement ses matières complémentaires officielles (`MATIERES_COMPLEMENTAIRES_PAR_BAC`) — par exemple `informatique_gestion` et `droit` uniquement pour `eco`/`tgc`, `traduction` uniquement pour `sm`/`spc`/`svt`, et `design` / `culture_plastique` / `informatique_infographie` uniquement pour `arts_appliques`.
+- **Suppression des matières synthétiques :** Suppression de `analyse`, `litterature`, `logique`, `logistique`, `pedagogie`, `creativite` et du pseudo-code `langues` (ainsi que de l'équivalence implicite `note_matiere_eleve(langues, ...)`).
 
----
-
-## 4. Moteur d'Inférence et Règles Métier (Prolog)
-
-### 4.1 Éligibilité Stricte (`est_eligible_profil/5`)
-Une formation $F$ est éligible pour un élève si et seulement si :
-1. **Série du Bac :** La série du bachelier appartient à $F.BacsAcceptes$ ou la filière accepte $toutes$.
-2. **Plafond Budgétaire :** Le budget déclaré par l'élève est supérieur ou égal aux frais annuels ($Budget \ge F.Frais$).
-3. **Statut Juridique :** Le statut de $F$ correspond à la préférence de l'élève (`public`, `prive`, ou `indifferent`).
-4. **Borne de Sélectivité :** Si la filière n'est pas à accès ouvert, la moyenne de l'élève ne doit pas être inférieure de plus de $1.5$ point au seuil indicatif ($Moyenne \ge F.Seuil - 1.5$).
-
-### 4.2 Scoring Multi-Critères sur 100 Points (`calculer_score_complet/8`)
-Le score agrégé combine 4 dimensions heuristiques :
-$$\text{Score} = S_{\text{Intérêts}} + S_{\text{Académique}} + S_{\text{Géographique}} + S_{\text{Statut}}$$
-
-* **Affinité Débouchés / Intérêts (Max 35 pts) :**
-  $$\text{Communs} = \text{InteretsEleve} \cap F.\text{Debouches}$$
-  $$S_{\text{Intérêts}} = \min(35, |\text{Communs}| \times 12)$$
-* **Adéquation Académique (Max 40 pts) :**
-  - Marge par rapport au seuil ($\text{Diff} = Moyenne - Seuil$) : jusqu'à 25 pts.
-  - Bonus/malus basé sur la moyenne de l'élève dans les matières clés de la formation :
-    $$\text{BonusCles} = \min(15, \max(-10, (MoyCles - 12.0) \times 3.75))$$
-* **Adéquation Géographique (Max 15 pts) :**
-  - 15 pts si la formation est située dans la ville préférée de l'élève.
-  - 8 pts si située dans une autre ville acceptée.
-  - 3 pts si en dehors de ses villes prioritaires (mobilité requise).
-* **Adéquation Statut et Frais (Max 10 pts) :**
-  - 10 pts si le statut correspond parfaitement au souhait de l'élève.
-
-### 4.3 Classification Catégorielle Tripartite (`classer_formation/3`)
-Le système classe chaque formation admissible selon son niveau de risque :
-- 🟢 **Choix Sûr :**
-  - Formations à accès ouvert garanti (ex: FSJES, FLSH, FS).
-  - Filières courtes professionnalisantes (BTS, OFPPT, EST) avec marge confortable ($\ge +0.5$ pt).
-  - Filières sélectives hors concours ultra-sélectif où la moyenne dépasse le seuil de plus de $+2.5$ pts.
-- 🔵 **Choix Réaliste :**
-  - Filière sélective où l'élève a une marge solide ($\text{Diff} \ge +0.8$ pt) sans risque majeur sur les matières clés.
-- 🟠 **Choix Ambitieux :**
-  - Filières d'excellence à concours éliminatoire (CPGE, Médecine, Architecture ENA).
-  - Formations où la moyenne de l'élève est très proche du seuil indicatif ($[-0.5, +0.8[$ pt).
-
-### 4.4 Moteur d'Explication et Alternatives de Repli (`suggerer_repli/2`)
-Pour chaque recommandation, le système génère :
-1. Les points forts (matières clés avec note $\ge 14/20$, marge positive).
-2. Les alertes de vigilance (matières clés fragiles $< 12/20$, présence d'un concours écrit).
-3. Une alternative de repli sécurisée en cas d'imprévu (ex: *FST MIPC ou EST pour les écoles d'ingénieurs* ; *ISPITS ou Licence Biologie pour Médecine*).
+### 3.3 Audit des noms et localisations d'établissements
+- **Corrections officielles :** Expansion des sigles vers les dénominations officielles complètes (ENSA, ENCG, FST, FMPC/FMPR/FMPM/FMPO/FMDR/FMDC, **ID 33 FMPDF Fès** incluant la Médecine Dentaire, ENSAM, Lycées CPGE incluant *Lycée Mohammed V* Casablanca, AIAC Nouaceur, UM6P / SAP+D, UIR, ENSAD Casablanca, ISPITS, EST, ESITH, ENA, ARM, ERN, INPT, INSEA, ESI, ISITT, INBA, ESEF, ENS, EMSI, Université Al Akhawayn, facultés FSJES/FLSH/FS, ISTA NTIC Sidi Maârouf / Hay Riad, ISTA Taddart Anza et Centre BTS Lycée Technique Al Khawarizmi).
+- **Correction géographique :** `ID 54` (*ENIAD Rabat*) a été corrigé en **École Nationale de l'Intelligence Artificielle et du Digital de Berkane (ENIAD Berkane)** avec `Ville = berkane` (et ajout de `berkane` dans `VILLES`).
+- **Établissements non vérifiables conservés sans substitution arbitraire :**
+  - `ID 94` (`ISTA Marrakech Daoudiate`) : l'établissement OFPPT de Daoudiate identifié officiellement concerne le textile et la confection, tandis que *Gestion des Entreprises* relève notamment de *ISGI Marrakech* / *ISTA Bab Doukkala*.
+  - `ID 95` (`ISTA Tanger Ibn Battouta`) : aucun ISTA officiel portant ce nom exact n'a été confirmé dans le réseau OFPPT.
+  - `ID 97` (`BTS DSI Lycée Mohammedia`) et `ID 98` (`BTS CG Lycée Rabat`) : appellations génériques ne permettant pas d'identifier avec certitude un lycée unique sans supposition.
+  - `ID 100` (`BTS Électrotechnique Ibn Al Haytham Marrakech`) : le centre BTS officiel *Lycée Technique Ibn Al Haytam* se situe à Ouarzazate, alors que les centres BTS publics de Marrakech identifiés sont les lycées *Mohammed VI* et *Hassan II*.
 
 ---
 
-## 5. Architecture Logicielle Hybride
+## 4. Moteur d'Inférence, Règles et Scoring (Prolog)
 
-L'architecture est organisée selon un modèle découplé :
+### 4.1 Filtrage strict avant classement (`est_eligible_profil/6`)
+Une formation `Id` est éligible si et seulement si toutes les conditions conjonctives suivantes sont satisfaites :
+1. **Bac accepté :** `member(BacEleve, BacsAcceptes)` ou `member(toutes, BacsAcceptes)`.
+2. **Filtre géographique strict (`est_eligible_ville/2`) :**
+   - Si `VillesPref = []` (indifférent), toutes les villes sont admises.
+   - Sinon, `memberchk(Ville, VillesPref)` impose une logique OU stricte sur les villes sélectionnées, sans recommandation hors sélection.
+3. **Budget :** `BudgetEleve >= Frais`.
+4. **Statut juridique :** `StatutPref` vaut `indifferent` (`tout`) ou égale `Statut`.
+5. **Plancher sélectif :** Accès toujours ouvert si `ModeSelection == ouvert`, sinon `MoyenneEleve >= Seuil - 1.5`.
 
-```
-┌────────────────────────────────────────────────────────┐
-│           Interface Utilisateur (app.py)               │
-│          Streamlit réactif, multisélections,           │
-│         curseurs, badges colorés, visualisations       │
-└───────────────────────────┬────────────────────────────┘
-                            │ Requête JSON structurée
-                            │ (via subprocess SWI-Prolog)
-┌───────────────────────────▼────────────────────────────┐
-│         Moteur d'Inférence (expert_system.pl)          │
-│       - Filtrage logique strict (est_eligible/5)       │
-│       - Catégorisation heuristique (classer/3)         │
-│       - Scoring multi-critères normalisé sur 100       │
-│       - Sérialisation JSON native (library(json))      │
-└───────────────────────────▲────────────────────────────┘
-                            │ Chargement des faits
-┌───────────────────────────┴────────────────────────────┐
-│      Base de Faits Formations (knowledge_base.pl)      │
-│     Générée automatiquement par build_kb.py depuis     │
-│                     formations.csv                     │
-└────────────────────────────────────────────────────────┘
-```
+La compatibilité ascendante avec les appelants à 5 arguments est préservée via `est_eligible_profil/5` (délégant à `/6` avec `VillesPref = []`).
+
+### 4.2 Modèle de scoring normalisé sur 100 points (`calculer_score_detaille/9`)
+Chaque formation éligible (hors catégorie `'Hors portée'`) est notée par sommation bornée dans `[0, 100]` de quatre composantes exactes :
+
+1. **Intérêts & débouchés (`0..40 pts`, `calculer_score_interets/5`) :**
+   - Appariement sans double comptage via `correspond_interet/2` et la taxonomie `synonyme_interet/2`.
+   - Si `NbSatisfaits > 0` : $\min(40, \frac{\text{NbSatisfaits}}{\text{NbTotal}} \times 28 + \min(12, \text{NbSatisfaits} \times 4))$. Sinon `0.0`.
+2. **Seuil académique & sélectivité (`0..25 pts`, `calculer_score_seuil/4`) :**
+   - Accès `ouvert` : `16.0 pts`.
+   - Si $\text{Diff} = \text{Moyenne} - \text{Seuil} \ge 0$ : $\min(25, 15 + \min(6, \text{Diff} \times 2.4) + \min(4, \max(0, (\text{Seuil} - 12.0) \times 0.8)))$.
+   - Si $\text{Diff} \in [-0.5, 0[$ : $10.0 + (\text{Diff} + 0.5) \times 10.0$.
+   - Si $\text{Diff} \in [-1.5, -0.5[$ : $\max(2.0, 2.0 + (\text{Diff} + 1.5) \times 8.0)$.
+3. **Matières clés (`0..20 pts`, `calculer_score_matieres/7`) :**
+   - Résolution directe sans équivalence implicite (`note_matiere_eleve/3`).
+   - Score brut : $\max(0, \min(20, 10.0 + (\text{MoyCles} - 12.0) \times 2.5))$.
+   - Protection anti-biais : si aucune matière clé n'est évaluée (`Evaluees == []`), $\text{MoyCles} = \min(12.0, \text{Moyenne})$ et le score matières est plafonné à `<= 9.0 pts` (sous la base neutre `10.0`) pour qu'un manque de notes ne favorise jamais une filière sans rapport.
+4. **Adéquation géographique (`calculer_score_ville/4`, max `15 pts`) :**
+   - `15.0 pts` (`statut: acceptee`) lorsque la ville appartient à `VillesPref`.
+   - `10.0 pts` (`statut: indifferent`) lorsque `VillesPref = []`.
+
+### 4.3 Catégorisation exclusive (`evaluer_categorie/5`)
+- **Sûr :** Filière `ouvert` ; OU filière courte (`formation_professionnelle`, `technique`, `education`) hors concours avec `Moyenne >= Seuil + 0.5` ; OU filière non `concours` hors types très sélectifs (`prepa`, `medecine`, `dentaire`, `architecture`, `militaire`, `marine`, `polytechnique`) avec `Diff >= 2.5`.
+- **Ambitieux :** Filière `concours` ou type très sélectif admissible dès `Diff >= -1.5` ; OU toute filière éligible dans la fenêtre `Diff in [-1.5, +0.8[`.
+- **Réaliste :** Formations éligibles restantes avec `Diff >= 0.8`.
+- **Hors portée :** `Diff < -1.5` (écartées avant classement).
 
 ---
 
-## 6. Validation Expérimentale et Plan de Tests
+## 5. Explicabilité (XAI) et Diagnostic d'Éligibilité
 
-Le projet intègre une suite de tests unitaires et d'intégration automatisés avec `pytest` (`tests/test_expert_system.py`) couvrant 11 scénarios critiques :
-- **Intégrité des données :** 100 formations valides, aucune donnée manquante, cohérence des seuils (10 à 20) et durées (2 à 7 ans).
-- **Compilation de la base de faits :** Exécution sans erreur de `build_kb.py` et présence des 100 clauses `formation/12`.
-- **Syntaxe et moteur Prolog :** Chargement sans avertissement dans `swipl`.
-- **Respect des contraintes budgétaires :** Garantie qu'un profil à budget 0 DH ne reçoit que des formations publiques gratuites.
-- **Filtrage des séries du Bac :** Un profil Bac Lettres ne peut recevoir aucune recommandation pour des filières d'ingénieurs exclusives aux séries scientifiques.
+- **Décomposition JSON (`recommander_json/8`) :** Retourne pour chaque recommandation `score_details` (`interets`, `academique_seuil`, `matieres_cles` avec `evaluees` / `manquantes`, `ville`), `interets_communs`, `points_forts`, `alertes`, `regles_appliquees` (trace des 6 règles activées par `expliquer_recommandation_regles/7`) et `repli`.
+- **Repli pédagogique non circulaire (`suggerer_repli_contextuel/3`) :** Propose une alternative distincte couvrant les 33 types du CSV et tenant compte de la série du Bac.
+- **Diagnostic critère par critère (`diagnostiquer_ineligibilite/8` et `diagnostiquer_json/6`) :** Vérifie indépendamment `bac`, `ville`, `budget`, `statut` et `seuil` (tout en conservant `/7` et `/5` sans filtre ville pour la rétrocompatibilité).
 
-Pour exécuter les tests automatisés :
+---
+
+## 6. Interface Utilisateur Streamlit (Dévoilement Progressif)
+
+L'interface [app.py](file:///C:/Users/Nouaman/Documents/M1/found_IA/projet_F-IA/Syst-me-Expert-d-Orientation-Universitaire-des-Bacheliers/app.py) suit un modèle à trois niveaux et trois onglets sans profils de démonstration préremplis :
+- **Barre latérale :** Série du Bac, moyenne générale, notes de l'examen national uniquement, notes complémentaires Régional/CC strictement filtrées par série, centres d'intérêt, villes acceptées, budget, statut et nombre de résultats.
+- **Onglet 1 (`Recommandations`) :**
+  - Mode `Classement par score (Top N)` ou `Portefeuille équilibré (Sûr / Réaliste / Ambitieux)` (réorganisation des résultats Prolog sans recalcul).
+  - État vide explicite lorsque la sélection géographique ne contient aucune formation compatible (`"Aucune formation ne correspond à votre profil dans les villes sélectionnées."`).
+  - **Niveau 1 (visible) :** Rang, nom officiel, badge de catégorie, type, ville, durée, statut, frais, score `/100` et synthèse en une ligne (`build_concise_reason/1`).
+  - **Niveau 2 (`Détails`, replié par défaut) :** Barres `40 / 25 / 20 / 15`, atouts, points de vigilance, matières manquantes et repli conseillé.
+  - **Niveau 3 (`Explication avancée (Prolog & XAI)`, replié par défaut) :** Règles symboliques activées et paramètres détaillés du calcul.
+  - Graphique Altair comparatif (`chart_exp`) et panneau interactif *« Pourquoi pas cette formation ? »* (`diag_expander`), tous deux repliés par défaut, distinguant les formations inéligibles, les formations éligibles classées hors Top N et celles présentes dans le Top N.
+- **Onglets 2 et 3 (`Comment ça marche ?`, `Toutes les formations`) :** Vulgarisation du raisonnement avec détails techniques Prolog repliés, métriques du catalogue et tableau filtrable des 100 formations.
+
+---
+
+## 7. Validation Expérimentale et Plan de Tests
+
+La suite automatisée [tests/test_expert_system.py](file:///C:/Users/Nouaman/Documents/M1/found_IA/projet_F-IA/Syst-me-Expert-d-Orientation-Universitaire-des-Bacheliers/tests/test_expert_system.py) regroupe **37 tests** couvrant :
+- **Intégrité CSV et génération KB :** 100 lignes sans valeurs nulles, domaines valides et exécution de `build_kb.py`.
+- **Phase 1 & 2 (exactitude et XAI) :** Synonymes sans double comptage, budget `1000` DH vs `0` DH, repli non circulaire sur les 100 formations, alignement éligibilité/catégorisation, protection matières manquantes, bornes exactes `40/25/20/15 = 100`, rétrocompatibilité des prédicats hérités et diagnostic `diagnostiquer_ineligibilite`.
+- **Phase 3 & 3.1 (UI Streamlit `AppTest` & filtre ville strict) :** Absence des presets démo, 3 onglets, devoilement progressif replié par défaut, mode portefeuille équilibré, diagnostic inéligible/hors Top N/affiché, filtre mono-ville et multi-ville strict sans fuite géographique, état vide en ville contrainte.
+- **Exactitude des données marocaines :** `Physique-Chimie` unifiée, absence de `Français` dans les épreuves nationales et d'`Informatique`/`Français` en `SPC`, isolation stricte des matières UI par série Bac, suppression d'équivalence implicite `langues`, et corrections d'établissements dont `ENIAD Berkane`.
+
+---
+
+## 8. Guide d'Installation, Exécution et Livraison
+
+### Prérequis
+- Python 3.10+ (`streamlit>=1.41.0`, `pandas>=2.0.0`, `altair>=5.0.0`, `pytest>=8.0.0`)
+- SWI-Prolog (`swipl` dans le `PATH` ou dans le répertoire d'installation Windows standard)
+
+### Commandes utiles
 ```powershell
+# Lancement automatisé (Windows)
+.\run.bat
+
+# Installation manuelle des dépendances et exécution manuelle
+pip install -r requirements.txt
+streamlit run app.py
+
+# Vérification Prolog et suite complète des tests
+swipl -s expert_system.pl -g "check, halt."
 pytest tests/test_expert_system.py -v
 ```
 
----
-
-## 7. Guide d'Installation et d'Exécution
-
-### 7.1 Prérequis
-1. **Python 3.10 ou supérieur**
-2. **SWI-Prolog** (installé et ajouté au PATH, ex: `C:\Program Files\swipl\bin\swipl.exe`)
-
-### 7.2 Installation des Dépendances
-```powershell
-pip install -r requirements.txt
-```
-
-### 7.3 Lancement Rapide (Windows)
-Double-cliquez simplement sur le fichier `run.bat` à la racine du projet, ou exécutez :
-```powershell
-.\run.bat
-```
-
-### 7.4 Lancement Manuel
-```powershell
-# Option 1 : Interface Web Interactive Streamlit
-streamlit run app.py
-
-# Option 2 : Mode Console Prolog Interactif
-swipl -s expert_system.pl -g "lancer_conseiller."
-```
-
----
-
-## 8. Perspectives d'Amélioration
-- Intégration de la géolocalisation GPS précise pour le calcul automatique de distance kilométrique.
-- Pondération dynamique des seuils en fonction des tendances d'admission annuelles (données historiques sur 3 ans).
-- Exportation automatique du dossier d'orientation en rapport PDF officiel imprimable pour l'élève.
+### Préparation de l'archive ZIP de livraison
+Pour livrer un dépôt propre, inclure uniquement : `app.py`, `expert_system.pl`, `knowledge_base.pl`, `formations.csv`, `build_kb.py`, `run.bat`, `requirements.txt`, `README.md`, `DOCUMENTATION_PROJET.md` et `tests/test_expert_system.py` (en excluant `.git/`, `.venv/`, `venv/`, `__pycache__/` et `.pytest_cache/`).
