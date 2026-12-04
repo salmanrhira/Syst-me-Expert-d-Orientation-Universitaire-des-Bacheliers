@@ -110,14 +110,14 @@ def export_md(resultats, bac_nom, moyenne, interets, villes, budget, statut):
         "# Fiche d'orientation post-bac",
         f"**Bac :** {bac_nom}  |  **Moyenne :** {moyenne:.2f}/20  |  "
         f"**Budget :** {budget:,} DH  |  **Statut :** {statut}",
-        f"**Villes :** {', '.join(villes) or 'toutes'}  |  "
-        f"**Intérêts :** {', '.join(interets) or '—'}",
+        f"**Villes :** {', '.join(VILLES.get(v, v) for v in villes) or 'toutes'}  |  "
+        f"**Intérêts :** {', '.join(INTERETS.get(i, i) for i in interets) or '—'}",
         "",
     ]
     for r in resultats:
         lines.append(f"## {r['rang']}. {r['nom']} — {r['categorie']} ({r['score']}/100)")
         lines.append(
-            f"- Ville : {r['ville'].capitalize()}  |  Durée : {r['duree']} ans  |  "
+            f"- Ville : {VILLES.get(r['ville'], r['ville'].capitalize())}  |  Durée : {r['duree']} ans  |  "
             f"Statut : {r['statut'].capitalize()}  |  Frais : {r['frais']:,} DH/an"
         )
         if r.get("points_forts"):
@@ -144,6 +144,126 @@ BACS = {
     "arts_appliques": "Arts Appliqués",
 }
 
+INTERETS = {
+    "genie_logiciel": "Génie logiciel & Développement",
+    "intelligence_artificielle": "Intelligence artificielle",
+    "data_science": "Data Science, Big Data & Statistiques",
+    "cybersecurite": "Cybersécurité",
+    "reseaux": "Réseaux, Cloud & IoT",
+    "telecom": "Télécommunications",
+    "genie_civil": "Génie civil & BTP",
+    "genie_industriel": "Génie industriel, Procédés & Chimie",
+    "mecanique": "Génie mécanique & Électromécanique",
+    "electronique": "Électronique, Électrique & Syst. embarqués",
+    "aeronautique": "Aéronautique & Aviation",
+    "energie_environnement": "Énergie renouvelable & Environnement",
+    "logistique": "Logistique & Supply Chain",
+    "medecine_generale": "Médecine & Santé publique",
+    "chirurgie": "Chirurgie",
+    "dentaire": "Médecine dentaire",
+    "soins_infirmiers": "Paramédical & Soins infirmiers",
+    "biologie": "Biologie & Biotechnologie",
+    "agronomie": "Agronomie, Agroalimentaire & Vétérinaire",
+    "finance": "Finance & Marchés",
+    "audit": "Audit & Expertise comptable",
+    "comptabilite": "Comptabilité & Fiscalité",
+    "banque": "Banque & Assurance",
+    "marketing": "Marketing & Distribution",
+    "commerce_international": "Commerce international",
+    "gestion_entreprise": "Management, RH & Gestion d'entreprise",
+    "droit_affaires": "Droit des affaires & Juriste",
+    "justice": "Justice, Magistrature & Admin. publique",
+    "diplomatie": "Diplomatie",
+    "relations_internationales": "Relations internationales & ONG",
+    "journalisme": "Journalisme & Médias",
+    "communication": "Communication & Édition",
+    "traduction": "Traduction & Rédaction",
+    "tourisme": "Tourisme, Hôtellerie & Événementiel",
+    "enseignement": "Enseignement & Pédagogie",
+    "sciences_humaines": "Sociologie, Culture & Recherche sociale",
+    "grandes_ecoles_recherche": "Prépa Grandes Écoles & Recherche",
+    "architecture": "Architecture & Patrimoine",
+    "urbanisme": "Urbanisme & Aménagement",
+    "design": "Design (Graphique, Produit, Intérieur, 3D)",
+    "arts_graphiques": "Arts plastiques & Visuels",
+    "militaire_marine": "Carrières militaires & Marine",
+}
+
+VILLES = {
+    "casablanca": "Casablanca",
+    "rabat": "Rabat",
+    "marrakech": "Marrakech",
+    "fes": "Fès",
+    "tanger": "Tanger",
+    "agadir": "Agadir",
+    "oujda": "Oujda",
+    "kenitra": "Kénitra",
+    "settat": "Settat",
+    "meknes": "Meknès",
+    "el_jadida": "El Jadida",
+    "tetouan": "Tétouan",
+    "mohammedia": "Mohammédia",
+    "beni_mellal": "Béni Mellal",
+    "errachidia": "Errachidia",
+    "benguerir": "Benguérir",
+    "ifrane": "Ifrane",
+    "safi": "Safi",
+    "sale": "Salé",
+    "berrechid": "Berrechid",
+    "khouribga": "Khouribga",
+    "al_hoceima": "Al Hoceïma",
+    "dakhla": "Dakhla",
+}
+
+MATIERES = {
+    "maths": "Maths",
+    "physique": "Physique",
+    "chimie": "Chimie",
+    "svt": "SVT",
+    "technologie": "Sc. Ingénieur",
+    "informatique": "Informatique",
+    "economie": "Économie",
+    "comptabilite": "Comptabilité",
+    "francais": "Français",
+    "anglais": "Anglais",
+    "arabe": "Arabe",
+    "philosophie": "Philo",
+    "litterature": "Littérature",
+    "histoire": "Histoire-Géo",
+    "dessin": "Dessin & Arts",
+    "creativite": "Créativité",
+    "analyse": "Analyse mathématique",
+    "langues": "Langues (moyenne)",
+    "pedagogie": "Pédagogie",
+    "logique": "Logique",
+    "logistique": "Logistique",
+    "sport": "Éducation physique",
+}
+
+# Matières principales par groupe de bac : liste de paires (code_matiere, defaut)
+MATIERES_PAR_BAC = {
+    ("sm", "spc", "svt"): [
+        ("maths", 16.0), ("physique", 15.0), ("chimie", 15.0), ("svt", 14.0),
+        ("informatique", 15.0), ("francais", 14.0), ("anglais", 15.0), ("philosophie", 13.0),
+    ],
+    ("ste", "stm"): [
+        ("maths", 15.0), ("physique", 14.0), ("technologie", 16.0), ("informatique", 14.0),
+        ("francais", 13.0), ("anglais", 14.0), ("philosophie", 12.0),
+    ],
+    ("eco", "tgc"): [
+        ("economie", 15.5), ("comptabilite", 15.0), ("maths", 13.5), ("informatique", 14.0),
+        ("francais", 14.0), ("anglais", 14.5), ("philosophie", 13.0),
+    ],
+    ("lettres", "humaines"): [
+        ("francais", 14.0), ("arabe", 15.0), ("litterature", 14.5),
+        ("histoire", 13.5), ("philosophie", 14.0), ("anglais", 15.0),
+    ],
+    ("arts_appliques",): [
+        ("dessin", 16.0), ("creativite", 16.0), ("francais", 14.0),
+        ("philosophie", 13.0), ("anglais", 14.0), ("maths", 12.0),
+    ],
+}
+
 with st.sidebar:
     st.markdown("### Votre profil")
     st.caption("Les résultats se mettent à jour automatiquement.")
@@ -157,101 +277,92 @@ with st.sidebar:
     col1, col2 = st.columns(2)
     notes = {}
 
-    if bac in ("sm", "spc", "svt"):
-        with col1:
-            notes["maths"]      = st.number_input("Maths",     0.0, 20.0, 16.0, 0.5, key="n_maths")
-            notes["physique"]   = st.number_input("Physique",  0.0, 20.0, 15.0, 0.5, key="n_phys")
-            notes["svt"]        = st.number_input("SVT",       0.0, 20.0, 14.0, 0.5, key="n_svt")
-        with col2:
-            notes["francais"]   = st.number_input("Français",  0.0, 20.0, 14.0, 0.5, key="n_fr")
-            notes["anglais"]    = st.number_input("Anglais",   0.0, 20.0, 15.0, 0.5, key="n_ang")
-            notes["philosophie"]= st.number_input("Philo",     0.0, 20.0, 13.0, 0.5, key="n_philo")
+    primary_subjects = next(
+        (items for group, items in MATIERES_PAR_BAC.items() if bac in group),
+        MATIERES_PAR_BAC[("sm", "spc", "svt")],
+    )
+    mid = (len(primary_subjects) + 1) // 2
+    for idx, (code, default_val) in enumerate(primary_subjects):
+        target_col = col1 if idx < mid else col2
+        with target_col:
+            notes[code] = st.number_input(
+                MATIERES[code], 0.0, 20.0, default_val, 0.5, key=f"n_pri_{code}"
+            )
 
-    elif bac in ("ste", "stm"):
-        with col1:
-            notes["maths"]      = st.number_input("Maths",         0.0, 20.0, 15.0, 0.5, key="n_maths")
-            notes["physique"]   = st.number_input("Physique",      0.0, 20.0, 14.0, 0.5, key="n_phys")
-            notes["technologie"]= st.number_input("Sc. Ingénieur", 0.0, 20.0, 16.0, 0.5, key="n_tech")
-        with col2:
-            notes["francais"]   = st.number_input("Français",  0.0, 20.0, 13.0, 0.5, key="n_fr")
-            notes["anglais"]    = st.number_input("Anglais",   0.0, 20.0, 14.0, 0.5, key="n_ang")
-            notes["philosophie"]= st.number_input("Philo",     0.0, 20.0, 12.0, 0.5, key="n_philo")
-
-    elif bac in ("eco", "tgc"):
-        with col1:
-            notes["economie"]     = st.number_input("Économie",     0.0, 20.0, 15.5, 0.5, key="n_eco")
-            notes["comptabilite"] = st.number_input("Comptabilité", 0.0, 20.0, 15.0, 0.5, key="n_compta")
-            notes["maths"]        = st.number_input("Maths",        0.0, 20.0, 13.5, 0.5, key="n_maths")
-        with col2:
-            notes["francais"]     = st.number_input("Français",     0.0, 20.0, 14.0, 0.5, key="n_fr")
-            notes["anglais"]      = st.number_input("Anglais",      0.0, 20.0, 14.5, 0.5, key="n_ang")
-            notes["philosophie"]  = st.number_input("Philo",        0.0, 20.0, 13.0, 0.5, key="n_philo")
-
-    elif bac in ("lettres", "humaines"):
-        with col1:
-            notes["francais"]   = st.number_input("Français",    0.0, 20.0, 14.0, 0.5, key="n_fr")
-            notes["arabe"]      = st.number_input("Arabe",       0.0, 20.0, 15.0, 0.5, key="n_arabe")
-            notes["litterature"]= st.number_input("Littérature", 0.0, 20.0, 14.5, 0.5, key="n_litt")
-        with col2:
-            notes["histoire"]    = st.number_input("Histoire-Géo", 0.0, 20.0, 13.5, 0.5, key="n_hist")
-            notes["philosophie"] = st.number_input("Philo",        0.0, 20.0, 14.0, 0.5, key="n_philo")
-            notes["anglais"]     = st.number_input("Anglais",      0.0, 20.0, 15.0, 0.5, key="n_ang")
-
-    else:  # arts_appliques
-        with col1:
-            notes["dessin"]     = st.number_input("Dessin & Arts", 0.0, 20.0, 16.0, 0.5, key="n_dessin")
-            notes["creativite"] = st.number_input("Créativité",    0.0, 20.0, 16.0, 0.5, key="n_crea")
-            notes["francais"]   = st.number_input("Français",      0.0, 20.0, 14.0, 0.5, key="n_fr")
-        with col2:
-            notes["philosophie"]= st.number_input("Philo",  0.0, 20.0, 13.0, 0.5, key="n_philo")
-            notes["anglais"]    = st.number_input("Anglais",0.0, 20.0, 14.0, 0.5, key="n_ang")
-            notes["maths"]      = st.number_input("Maths",  0.0, 20.0, 12.0, 0.5, key="n_maths")
+    primary_codes = {code for code, _ in primary_subjects}
+    optional_codes = [code for code in MATIERES if code not in primary_codes]
+    with st.expander("Autres matières (optionnel)", expanded=False):
+        st.caption("Renseignez ces notes si elles concernent une filière spécifique (ENA, ISTA, ARM, etc.).")
+        opt_c1, opt_c2 = st.columns(2)
+        opt_mid = (len(optional_codes) + 1) // 2
+        for idx, code in enumerate(optional_codes):
+            target_col = opt_c1 if idx < opt_mid else opt_c2
+            with target_col:
+                val = st.number_input(
+                    MATIERES[code],
+                    min_value=0.0,
+                    max_value=20.0,
+                    value=None,
+                    step=0.5,
+                    placeholder="Optionnel",
+                    key=f"n_opt_{code}",
+                )
+                if val is not None:
+                    notes[code] = val
 
     st.markdown("**Centres d'intérêt**")
     defaults = {
-        ("sm","spc","svt"):       ["genie_logiciel", "intelligence_artificielle"],
-        ("ste","stm"):            ["electronique", "mecanique"],
-        ("eco","tgc"):            ["finance", "marketing"],
-        ("lettres","humaines"):   ["droit_affaires", "communication"],
+        ("sm", "spc", "svt"):     ["genie_logiciel", "intelligence_artificielle"],
+        ("ste", "stm"):           ["electronique", "mecanique"],
+        ("eco", "tgc"):           ["finance", "marketing"],
+        ("lettres", "humaines"):  ["droit_affaires", "communication"],
     }
     def_int = next((v for k, v in defaults.items() if bac in k), ["design", "architecture"])
 
-    tous_interets = [
-        "genie_logiciel", "intelligence_artificielle", "cybersecurite", "reseaux",
-        "data_science", "genie_civil", "genie_industriel", "mecanique", "electronique", "telecom",
-        "medecine_generale", "chirurgie", "dentaire", "soins_infirmiers", "biologie",
-        "finance", "audit", "marketing", "commerce_international", "gestion_entreprise",
-        "comptabilite", "banque", "droit_affaires", "justice", "diplomatie",
-        "journalisme", "communication", "traduction", "relations_internationales",
-        "enseignement_francais", "enseignement_anglais", "architecture", "urbanisme",
-        "design", "arts_graphiques",
-    ]
-    interets = st.multiselect("", tous_interets, default=def_int,
-                              key=f"int_{bac}", label_visibility="collapsed")
+    interets = st.multiselect(
+        "Centres d'intérêt",
+        list(INTERETS.keys()),
+        default=def_int,
+        format_func=lambda k: INTERETS[k],
+        key=f"int_{bac}",
+        label_visibility="collapsed",
+    )
 
     st.markdown("**Villes acceptées**")
-    villes_dispo = [
-        "casablanca","rabat","marrakech","fes","tanger","agadir","oujda",
-        "kenitra","settat","meknes","el_jadida","tetouan","benguerir","ifrane",
-        "safi","sale","berrechid","khouribga","al_hoceima","dakhla",
-    ]
-    villes = st.multiselect("", villes_dispo, default=["casablanca","rabat"],
-                            key="villes", label_visibility="collapsed")
+    villes = st.multiselect(
+        "Villes acceptées",
+        list(VILLES.keys()),
+        default=["casablanca", "rabat"],
+        format_func=lambda k: VILLES[k],
+        key="villes",
+        label_visibility="collapsed",
+    )
 
     st.markdown("**Budget & statut**")
     c1, c2 = st.columns(2)
     with c1:
-        budget = st.number_input("Budget max (DH)", 0, 150000, 0, 5000, key="budget",
-                                 help="0 DH = public uniquement")
+        budget = st.number_input(
+            "Budget max (DH)",
+            min_value=0,
+            max_value=150000,
+            value=1000,
+            step=1000,
+            key="budget",
+            help=(
+                "1 000 DH par défaut pour inclure les frais d'inscription publics "
+                "(ISTA / BTS ~800 DH/an). Réglez à 0 DH pour exclure toute formation à frais > 0."
+            ),
+        )
     with c2:
         statut = st.selectbox("Statut", ["public","prive","indifferent"],
                               format_func=lambda s: {"public":"Public","prive":"Privé",
                                                      "indifferent":"Indifférent"}[s],
                               key="statut")
+    st.caption("1 000 DH inclut les frais d'inscription publics (ISTA/BTS ~800 DH/an). Mettez 0 DH pour 0 frais.")
 
     top_n = st.slider("Nombre de résultats", 3, 10, 5, key="top_n")
 
-    if st.button("Recalculer", use_container_width=True):
+    if st.button("Recalculer", width="stretch"):
         st.cache_data.clear()
         st.rerun()
 
@@ -300,7 +411,7 @@ with tab_res:
                 data=export_md(resultats, BACS[bac], moyenne, interets, villes, budget, statut),
                 file_name="orientation.md",
                 mime="text/markdown",
-                use_container_width=True,
+                width="stretch",
             )
 
         for item in resultats:
@@ -317,9 +428,10 @@ with tab_res:
                         unsafe_allow_html=True,
                     )
                     frais_txt = "gratuit" if item["frais"] == 0 else f"{item['frais']:,} DH/an"
+                    ville_lbl = VILLES.get(item["ville"], item["ville"].capitalize())
                     st.markdown(
                         f'<div class="meta-row">'
-                        f"{item['ville'].capitalize()} · "
+                        f"{ville_lbl} · "
                         f"{item['duree']} ans · "
                         f"{item['statut'].capitalize()} · "
                         f"{frais_txt}"
@@ -366,7 +478,8 @@ with tab_res:
                             st.write("Concours d'entrée éliminatoire.")
 
                         if villes and item["ville"] not in villes:
-                            st.write(f"Hors de vos villes prioritaires ({item['ville'].capitalize()}).")
+                            ville_lbl = VILLES.get(item["ville"], item["ville"].capitalize())
+                            st.write(f"Hors de vos villes prioritaires ({ville_lbl}).")
 
                         if item.get("repli"):
                             st.caption(f"Repli conseillé : {item['repli']}")
@@ -423,7 +536,7 @@ with tab_data:
         if vf: df_view = df_view[df_view["City"].isin(vf)]
         if tf: df_view = df_view[df_view["Type"].isin(tf)]
 
-        st.dataframe(df_view, use_container_width=True, height=440)
+        st.dataframe(df_view, width="stretch", height=440)
         st.caption(f"{len(df_view)} formation(s) affichée(s) sur {len(df)}.")
     else:
         st.error("Fichier formations.csv introuvable.")

@@ -72,6 +72,181 @@ moyenne_matieres_cles(Id, NotesEleve, MoyenneCles) :-
         MoyenneCles is 12.0
     ).
 
+% --- 3b. Taxonomie et Synonymes des Centres d'Intérêt ---
+% Relie les intérêts canoniques de l'interface aux débouchés granulaires de la KB
+% tout en conservant la compatibilité directe (Interet == Debouche).
+
+synonyme_interet(genie_logiciel, D) :-
+    member(D, [genie_logiciel, genie_informatique, developpement_logiciel,
+               developpement_applications, developpement_digital, developpement_web,
+               fullstack, informatique, computer_science, algorithmique,
+               base_de_donnees, systemes_information, gestion_systemes_information,
+               informatique_gestion]).
+synonyme_interet(intelligence_artificielle, D) :-
+    member(D, [intelligence_artificielle, ia_appliquee, recherche_ia,
+               systemes_intelligents]).
+synonyme_interet(data_science, D) :-
+    member(D, [data_science, science_donnees, data_engineering, big_data,
+               ingenierie_connaissances, statistique_decisionnelle, statistiques,
+               actuariat, mathematiques_appliquees, modelisation_mathematique]).
+synonyme_interet(cybersecurite, D) :-
+    member(D, [cybersecurite]).
+synonyme_interet(reseaux, D) :-
+    member(D, [reseaux, reseaux_mobiles, reseaux_telecoms,
+               administration_reseaux, administrateur_systemes,
+               infrastructure_digitale, support_it,
+               cloud, cloud_computing, internet_des_objets]).
+synonyme_interet(telecom, D) :-
+    member(D, [telecom, telecommunication_aviation, reseaux_mobiles, reseaux_telecoms]).
+
+synonyme_interet(genie_civil, D) :-
+    member(D, [genie_civil, batiment, conducteur_chantier, conducteur_travaux,
+               dessin_batiment, metreur_verificateur, topographie]).
+synonyme_interet(genie_industriel, D) :-
+    member(D, [genie_industriel, gestion_production, maintenance_industrielle,
+               maintenance, genie_textile, genie_procedes, chimie_industrielle,
+               technologies_chimiques, sciences_materiaux, materiaux_avances,
+               chimie_appliquee, chimie_analytique, chimie_minerale, chimie]).
+synonyme_interet(mecanique, D) :-
+    member(D, [mecanique, genie_mecanique, systemes_mecaniques,
+               electromecanique, energie_electromecanique, production_automatisee,
+               robotique]).
+synonyme_interet(electronique, D) :-
+    member(D, [electronique, genie_electrique, technicien_electrique,
+               systemes_embarques, automatique_industrielle, automatisation,
+               automatisme, automatismes_industriels, techniques_instrumentation,
+               maintenance_reseaux, robotique]).
+synonyme_interet(aeronautique, D) :-
+    member(D, [aeronautique, genie_aeronautique, controle_aerien,
+               telecommunication_aviation]).
+synonyme_interet(energie_environnement, D) :-
+    member(D, [energie, energetique, energie_renouvelable, energies_renouvelables,
+               green_tech, environnement, eau_environnement, geosciences]).
+synonyme_interet(logistique, D) :-
+    member(D, [logistique, logistique_internationale, logistique_transport,
+               supply_chain, gestion_stocks, gestion_achat]).
+
+synonyme_interet(medecine_generale, D) :-
+    member(D, [medecine_generale, specialite_medicale, cardiologie, gynecologie,
+               oncologie, pediatrie, radiologie, urgences, recherche_medicale,
+               sante_publique, sante_communautaire]).
+synonyme_interet(chirurgie, D) :-
+    member(D, [chirurgie, urgences]).
+synonyme_interet(dentaire, D) :-
+    member(D, [chirurgie_dentaire, orthodontie, implantologie, parodontologie,
+               prothese_dentaire, soins_bucco_dentaires]).
+synonyme_interet(soins_infirmiers, D) :-
+    member(D, [soins_infirmiers, kinesitherapie, orthophonie, sage_femme,
+               anesthesie_reanimation, urgences_soins_intensifs,
+               laboratoire_analyse, sante_famille, sante_environnement]).
+synonyme_interet(biologie, D) :-
+    member(D, [biologie, biologie_appliquee, biologie_medicale, biotechnologie,
+               recherche_biologique, laboratoire_medical]).
+synonyme_interet(agronomie, D) :-
+    member(D, [agronomie, agroalimentaire, genie_rural, medecine_veterinaire]).
+
+synonyme_interet(finance, D) :-
+    member(D, [finance, finance_internationale, finance_marche,
+               finance_quantitative, analyse_financiere, banque, banque_assurance,
+               gestion_tresorerie]).
+synonyme_interet(audit, D) :-
+    member(D, [audit, audit_financier, expertise_comptable]).
+synonyme_interet(comptabilite, D) :-
+    member(D, [comptabilite, comptabilite_finance, comptabilite_gestion,
+               gestion_comptable, expertise_comptable, fiscalite]).
+synonyme_interet(banque, D) :-
+    member(D, [banque, banque_assurance, analyse_financiere, finance_marche]).
+synonyme_interet(marketing, D) :-
+    member(D, [marketing, marketing_luxe, commerce_distribution]).
+synonyme_interet(commerce_international, D) :-
+    member(D, [commerce_international, logistique_internationale]).
+synonyme_interet(gestion_entreprise, D) :-
+    member(D, [gestion_entreprise, gestion_entreprises, gestion_pme,
+               gestion_strategique, gestion_achat, management,
+               business_administration, conseil_strategique,
+               ressources_humaines, developpement_durable]).
+
+synonyme_interet(droit_affaires, D) :-
+    member(D, [juriste_entreprise, avocat, contentieux, notariat]).
+synonyme_interet(justice, D) :-
+    member(D, [magistrature, avocat, notariat, contentieux,
+               administration_publique]).
+synonyme_interet(diplomatie, D) :-
+    member(D, [diplomatie, relations_internationales, international_relations,
+               administration_publique]).
+synonyme_interet(relations_internationales, D) :-
+    member(D, [relations_internationales, international_relations, diplomatie,
+               ong]).
+synonyme_interet(journalisme, D) :-
+    member(D, [journalisme, medias, medias_numeriques, redaction]).
+synonyme_interet(communication, D) :-
+    member(D, [communication, relations_publiques, edition, medias,
+               medias_numeriques, redaction]).
+synonyme_interet(traduction, D) :-
+    member(D, [traduction, redaction]).
+synonyme_interet(tourisme, D) :-
+    member(D, [management_touristique, direction_hoteliere, gestion_tourisme,
+               evenementiel]).
+
+synonyme_interet(enseignement, D) :-
+    member(D, [enseignement_primaire, enseignement_secondaire, enseignement_superieur,
+               enseignement_francais, enseignement_anglais, enseignement_langues,
+               enseignement_lettres, enseignement_maths, enseignement_philosophie,
+               enseignement_sciences, professeur_arabe, professeur_maths,
+               professeur_physique, formation_pedagogique, conseil_pedagogique]).
+synonyme_interet(sciences_humaines, D) :-
+    member(D, [sociologie, recherche_sociale, patrimoine_culturel, ong]).
+synonyme_interet(grandes_ecoles_recherche, D) :-
+    member(D, [grandes_ecoles_ingenieur, grandes_ecoles_commerce, encg, iscae,
+               recherche, enseignement_superieur, mathematiques_fondamentales]).
+
+synonyme_interet(architecture, D) :-
+    member(D, [architecture, architecture_durable, habitat_durable,
+               patrimoine_architectural, restauration_patrimoine]).
+synonyme_interet(urbanisme, D) :-
+    member(D, [urbanisme, amenagement_territoire, paysagisme]).
+synonyme_interet(design, D) :-
+    member(D, [design_graphique, design_produit, design_interieur,
+               design_environnemental, design_artistique, conception_visuelle,
+               animation_3d]).
+synonyme_interet(arts_graphiques, D) :-
+    member(D, [arts_plastiques, peinture, sculpture, design_artistique,
+               design_graphique, conception_visuelle, animation_3d]).
+
+synonyme_interet(militaire_marine, D) :-
+    member(D, [officier_armee_terre, commandement_militaire, transmission_armee,
+               officier_marine_royale, navigation_maritime, genie_maritime]).
+
+correspond_interet(Interet, Debouche) :-
+    Interet == Debouche, !.
+correspond_interet(Interet, Debouche) :-
+    synonyme_interet(Interet, Debouche).
+
+% Compte le nombre d'intérêts distincts de l'élève ayant au moins un débouché correspondant
+compter_interets_satisfaits(InteretsEleve, Debouches, NbSatisfaits) :-
+    list_to_set(InteretsEleve, InteretsUniques),
+    findall(
+        Interet,
+        (
+            member(Interet, InteretsUniques),
+            once((member(Debouche, Debouches), correspond_interet(Interet, Debouche)))
+        ),
+        Satisfaits
+    ),
+    length(Satisfaits, NbSatisfaits).
+
+% Retourne les débouchés de la formation correspondant aux intérêts (sans doublons)
+interets_correspondants(InteretsEleve, Debouches, Communs) :-
+    list_to_set(InteretsEleve, InteretsUniques),
+    findall(
+        Debouche,
+        (
+            member(Debouche, Debouches),
+            once((member(Interet, InteretsUniques), correspond_interet(Interet, Debouche)))
+        ),
+        Communs
+    ).
+
 % --- 4. Calcul du Score d'Adéquation Multi-Critères ---
 % Le score d'adéquation (sur 100) combine :
 % - Affinité débouchés / intérêts (max 35 pts)
@@ -83,8 +258,7 @@ calculer_score_complet(Id, _BacEleve, MoyenneEleve, NotesEleve, InteretsEleve, V
     formation(Id, _, _, Ville, _, Seuil, _, ModeSelection, _, Debouches, Statut, _),
     
     % A. Affinité des centres d'intérêt avec les débouchés (0 à 35 pts)
-    intersection(InteretsEleve, Debouches, Communs),
-    length(Communs, NbInterets),
+    compter_interets_satisfaits(InteretsEleve, Debouches, NbInterets),
     ScoreInterets is min(35.0, NbInterets * 12.0),
     
     % B. Adéquation Académique (0 à 40 pts)
@@ -132,8 +306,7 @@ calculer_score_complet(Id, _BacEleve, MoyenneEleve, NotesEleve, InteretsEleve, V
 % Prédicat simplifié compatible avec les tests précédents
 calculer_adequation(Id, MoyenneEleve, InteretsEleve, Score) :-
     formation(Id, _, _, _, _, Seuil, _, ModeSelection, _, Debouches, _, _),
-    intersection(InteretsEleve, Debouches, Communs),
-    length(Communs, NbInterets),
+    compter_interets_satisfaits(InteretsEleve, Debouches, NbInterets),
     Diff is MoyenneEleve - Seuil,
     % Correction : la sélectivité de la formation valorise le choix si l'élève est admissible
     (ModeSelection == ouvert ->
@@ -236,7 +409,7 @@ expliquer_detail(Id, BacEleve, MoyenneEleve, NotesEleve, InteretsEleve, VillesPr
         format('  [!] Attention seuil : Moyenne (~2f/20) légèrement inférieure au seuil indicatif (~1f/20, écart: ~2f pts).~n', [MoyenneEleve, Seuil, Diff])
     ),
     % 3. Centres d'intérêt
-    intersection(InteretsEleve, Debouches, InteretsCommuns),
+    interets_correspondants(InteretsEleve, Debouches, InteretsCommuns),
     (InteretsCommuns \= [] ->
         format('  [+] Débouchés & Passion : En phase avec vos centres d\'intérêt : ~w.~n', [InteretsCommuns])
     ;
@@ -398,7 +571,7 @@ recommander_json(Bac, Moyenne, NotesMatieres, Interets, Villes, Budget, Statut, 
         (
             nth1(Rang, Recs, score_formation(Score, Id, Nom, Cat)),
             formation(Id, Nom, Type, Ville, _, Seuil, _, Mode, Duree, Debouches, StatutEtab, Frais),
-            intersection(Interets, Debouches, InteretsCommuns),
+            interets_correspondants(Interets, Debouches, InteretsCommuns),
             findall(M, (matiere_forte(Id, NotesMatieres, M, _)), PointsFortsNoms),
             findall(M, (matiere_faible(Id, NotesMatieres, M, _)), AlertesNoms),
             Diff is Moyenne - Seuil,
