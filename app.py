@@ -479,7 +479,7 @@ with tab_res:
 
                         if villes and item["ville"] not in villes:
                             ville_lbl = VILLES.get(item["ville"], item["ville"].capitalize())
-                            st.write(f"Hors de vos villes prioritaires ({ville_lbl}).")
+                            st.write(f"Hors de vos villes acceptées ({ville_lbl}).")
 
                         if item.get("repli"):
                             st.caption(f"Repli conseillé : {item['repli']}")
@@ -498,10 +498,10 @@ Le moteur d'inférence est écrit en **Prolog pur** (SWI-Prolog). Il raisonne en
    moyenne est inférieure de plus de 1,5 point au seuil indicatif.
 
 2. **Score d'adéquation (sur 100)** — Quatre critères sont pondérés :
-   - Correspondance entre vos centres d'intérêt et les débouchés de la filière (35 pts)
-   - Marge par rapport au seuil et niveau dans les matières clés (40 pts)
-   - Localisation dans vos villes préférées (15 pts)
-   - Conformité avec votre préférence public / privé (10 pts)
+   - Correspondance entre vos centres d'intérêt et les débouchés de la filière (40 pts)
+   - Positionnement par rapport au seuil et sélectivité (25 pts)
+   - Maîtrise des matières clés de la formation (20 pts)
+   - Localisation dans vos villes acceptées (15 pts)
 
 3. **Catégorisation** —
    - **Sûr** : accès ouvert ou marge confortable (> 2,5 pts).
