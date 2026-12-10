@@ -11,14 +11,20 @@
 % profil_courant(Bac, Moyenne, NotesMatieres, Interets, VillesPref, BudgetMax, StatutPref).
 % NotesMatieres : liste de paires [Matiere, Note] (ex: [[maths, 16], [physique_chimie, 14]])
 :- dynamic profil_courant/7.
+:- dynamic profil_courant/8.
 
 % Enregistrer ou réinitialiser le profil
 definir_profil(Bac, Moyenne, NotesMatieres, Interets, VillesPref, BudgetMax, StatutPref) :-
     retractall(profil_courant(_, _, _, _, _, _, _)),
     assertz(profil_courant(Bac, Moyenne, NotesMatieres, Interets, VillesPref, BudgetMax, StatutPref)).
 
+definir_profil(Bac, Moyenne, NotesMatieres, Interets, VillesPref, BudgetMax, StatutPref, DureePref) :-
+    retractall(profil_courant(_, _, _, _, _, _, _, _)),
+    assertz(profil_courant(Bac, Moyenne, NotesMatieres, Interets, VillesPref, BudgetMax, StatutPref, DureePref)).
+
 effacer_profil :-
-    retractall(profil_courant(_, _, _, _, _, _, _)).
+    retractall(profil_courant(_, _, _, _, _, _, _)),
+    retractall(profil_courant(_, _, _, _, _, _, _, _)).
 
 % --- 2. Règles d'Éligibilité Stricte ---
 % Structure de formation/12 dans knowledge_base.pl :
@@ -36,13 +42,24 @@ est_eligible_ville(_Ville, []) :- !.
 est_eligible_ville(Ville, VillesPref) :-
     memberchk(Ville, VillesPref).
 
-% Vérification complète du profil (sans filtre géographique, compatibilité ascendante)
-est_eligible_profil(Id, BacEleve, MoyenneEleve, BudgetEleve, StatutPref) :-
-    est_eligible_profil(Id, BacEleve, MoyenneEleve, [], BudgetEleve, StatutPref).
+% Vérification d'éligibilité selon la durée d'études souhaitée
+est_eligible_duree(_Duree, indifferent) :- !.
+est_eligible_duree(_Duree, tout) :- !.
+est_eligible_duree(Duree, courte) :- !, Duree =< 3.
+est_eligible_duree(Duree, moyenne) :- !, Duree >= 4, Duree =< 5.
+est_eligible_duree(Duree, longue) :- !, Duree >= 6.
+est_eligible_duree(Duree, MaxAns) :- integer(MaxAns), !, Duree =< MaxAns.
 
-% Vérification complète du profil avec filtre géographique strict
+% Vérification complète du profil (compatibilité ascendante /5 et /6)
+est_eligible_profil(Id, BacEleve, MoyenneEleve, BudgetEleve, StatutPref) :-
+    est_eligible_profil(Id, BacEleve, MoyenneEleve, [], BudgetEleve, StatutPref, indifferent).
+
 est_eligible_profil(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref) :-
-    formation(Id, _, _, Ville, BacsAcceptes, Seuil, _, ModeSelection, _, _, Statut, Frais),
+    est_eligible_profil(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, indifferent).
+
+% Vérification complète du profil avec filtres géographiques et de durée stricts
+est_eligible_profil(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, DureePref) :-
+    formation(Id, _, _, Ville, BacsAcceptes, Seuil, _, ModeSelection, Duree, _, Statut, Frais),
     % 1. Bac accepté (déterministe : évite les doublons si 'toutes' figure aussi)
     (member(BacEleve, BacsAcceptes) -> true ; member(toutes, BacsAcceptes)),
     % 2. Ville acceptée (contrainte stricte si au moins une ville est sélectionnée)
@@ -51,7 +68,9 @@ est_eligible_profil(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutP
     BudgetEleve >= Frais,
     % 4. Statut juridique accepté (public, prive ou indifférent)
     (StatutPref == indifferent ; StatutPref == tout ; Statut == StatutPref),
-    % 5. Seuil minimal de présélection : pour les filières sélectives,
+    % 5. Durée d'études souhaitée (indifferent, courte, moyenne, longue ou max années)
+    est_eligible_duree(Duree, DureePref),
+    % 6. Seuil minimal de présélection : pour les filières sélectives,
     % une moyenne inférieure de plus de 1.5 point au seuil est éliminatoire
     (ModeSelection == ouvert -> true ; MoyenneEleve >= (Seuil - 1.5)).
 
@@ -510,7 +529,7 @@ suggerer_repli_contextuel(Id, BacEleve, Alternative) :-
 
 % Trace symbolique des règles appliquées pour une formation recommandée
 expliquer_recommandation_regles(Id, BacEleve, MoyenneEleve, NotesEleve, InteretsEleve, VillesPref, Regles) :-
-    formation(Id, _, _Type, Ville, BacsAcceptes, Seuil, _, ModeSelection, _, _Debouches, Statut, Frais),
+    formation(Id, _, _Type, Ville, BacsAcceptes, Seuil, _, ModeSelection, Duree, _Debouches, Statut, Frais),
     classer_formation(Id, MoyenneEleve, Cat),
     calculer_score_detaille(Id, BacEleve, MoyenneEleve, NotesEleve, InteretsEleve, VillesPref, Statut, _, Details),
     % 1. Règle Bac
@@ -563,20 +582,23 @@ expliquer_recommandation_regles(Id, BacEleve, MoyenneEleve, NotesEleve, Interets
     ;
         format(atom(RegleVille), 'Localisation : ~w hors villes acceptées, mobilité requise (~w/15 pts).', [Ville, SVille])
     ),
-    % 6. Frais / Statut
-    format(atom(RegleStatut), 'Statut & frais : ~w (~w DH/an), mode ~w.', [Statut, Frais, ModeSelection]),
+    % 6. Statut, durée & frais
+    format(atom(RegleStatut), 'Statut, durée & frais : ~w ans, ~w (~w DH/an), mode ~w.', [Duree, Statut, Frais, ModeSelection]),
     Regles = [RegleBac, RegleSeuil, RegleInt, RegleMat, RegleVille, RegleStatut].
 
 % Diagnostic indépendant de toutes les conditions d'éligibilité pour une formation donnée
-% Compatibilité ascendante (/7 sans contrainte de ville)
+% Compatibilité ascendante (/7 sans contrainte de ville/durée, /8 sans contrainte de durée)
 diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, BudgetEleve, StatutPref, EstEligible, Raisons) :-
-    diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, [], BudgetEleve, StatutPref, EstEligible, Raisons).
-
-diagnostiquer_ineligibilite(Id, _BacEleve, _MoyenneEleve, _VillesPref, _BudgetEleve, _StatutPref, false, [_{critere: id_inconnu, message: 'Formation introuvable dans la base de connaissances.'}]) :-
-    \+ formation(Id, _, _, _, _, _, _, _, _, _, _, _), !.
+    diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, [], BudgetEleve, StatutPref, indifferent, EstEligible, Raisons).
 
 diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, EstEligible, Raisons) :-
-    formation(Id, _Nom, _Type, Ville, BacsAcceptes, Seuil, _, ModeSelection, _, _, Statut, Frais),
+    diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, indifferent, EstEligible, Raisons).
+
+diagnostiquer_ineligibilite(Id, _BacEleve, _MoyenneEleve, _VillesPref, _BudgetEleve, _StatutPref, _DureePref, false, [_{critere: id_inconnu, message: 'Formation introuvable dans la base de connaissances.'}]) :-
+    \+ formation(Id, _, _, _, _, _, _, _, _, _, _, _), !.
+
+diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, DureePref, EstEligible, Raisons) :-
+    formation(Id, _Nom, _Type, Ville, BacsAcceptes, Seuil, _, ModeSelection, Duree, _, Statut, Frais),
     % 1. Bac
     ((member(BacEleve, BacsAcceptes) ; member(toutes, BacsAcceptes)) ->
         R1 = []
@@ -608,33 +630,44 @@ diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve,
         format(atom(MsgStatut), 'Statut ~w incompatible avec la préférence (~w).', [Statut, StatutPref]),
         R4 = [_{critere: statut, statut_formation: Statut, preference: StatutPref, message: MsgStatut}]
     ),
-    % 5. Seuil minimal (-1.5 sous le seuil indicatif)
+    % 5. Durée d'études souhaitée
+    (est_eligible_duree(Duree, DureePref) ->
+        R5 = []
+    ;
+        format(atom(MsgDuree), 'Durée des études (~w ans) incompatible avec la préférence (~w).', [Duree, DureePref]),
+        R5 = [_{critere: duree, duree_formation: Duree, preference: DureePref, message: MsgDuree}]
+    ),
+    % 6. Seuil minimal (-1.5 sous le seuil indicatif)
     (ModeSelection == ouvert ->
-        R5 = []
+        R6 = []
     ; MoyenneEleve >= (Seuil - 1.5) ->
-        R5 = []
+        R6 = []
     ;
         Plancher is Seuil - 1.5,
         Ecart is Seuil - MoyenneEleve,
         arrondir_2(Ecart, EcartArr),
         format(atom(MsgSeuil), 'Moyenne (~2f/20) sous le plancher d\'admissibilité (~2f/20, écart de ~2f pts par rapport au seuil indicatif ~1f/20).', [MoyenneEleve, Plancher, Ecart, Seuil]),
-        R5 = [_{critere: seuil, moyenne: MoyenneEleve, seuil: Seuil, plancher: Plancher, ecart: EcartArr, message: MsgSeuil}]
+        R6 = [_{critere: seuil, moyenne: MoyenneEleve, seuil: Seuil, plancher: Plancher, ecart: EcartArr, message: MsgSeuil}]
     ),
-    append([R1, R2, R3, R4, R5], Raisons),
+    append([R1, R2, R3, R4, R5, R6], Raisons),
     (Raisons == [] -> EstEligible = true ; EstEligible = false).
 
 diagnostiquer_json(Id, BacEleve, MoyenneEleve, BudgetEleve, StatutPref) :-
-    diagnostiquer_json(Id, BacEleve, MoyenneEleve, [], BudgetEleve, StatutPref).
+    diagnostiquer_json(Id, BacEleve, MoyenneEleve, [], BudgetEleve, StatutPref, indifferent).
 
 diagnostiquer_json(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref) :-
-    diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, EstEligible, Raisons),
-    (formation(Id, Nom, Type, Ville, _, Seuil, _, ModeSelection, _, _, Statut, Frais) ->
+    diagnostiquer_json(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, indifferent).
+
+diagnostiquer_json(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, DureePref) :-
+    diagnostiquer_ineligibilite(Id, BacEleve, MoyenneEleve, VillesPref, BudgetEleve, StatutPref, DureePref, EstEligible, Raisons),
+    (formation(Id, Nom, Type, Ville, _, Seuil, _, ModeSelection, Duree, _, Statut, Frais) ->
         classer_formation(Id, MoyenneEleve, Cat),
         Out = _{
             id: Id,
             nom: Nom,
             type: Type,
             ville: Ville,
+            duree: Duree,
             statut: Statut,
             frais: Frais,
             seuil: Seuil,
@@ -721,11 +754,14 @@ expliquer(Id, BacEleve, MoyenneEleve, NotesEleve) :-
 % Calcule et classe toutes les formations admissibles pour le profil courant ou donné
 
 obtenir_recommandations(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, TopN, Resultats) :-
+    obtenir_recommandations(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, indifferent, TopN, Resultats).
+
+obtenir_recommandations(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, DureePref, TopN, Resultats) :-
     findall(
         score_formation(Score, Id, Nom, Categorie),
         (
             formation(Id, Nom, _, _, _, _, _, _, _, _, _, _),
-            est_eligible_profil(Id, Bac, Moyenne, Villes, Budget, Statut),
+            est_eligible_profil(Id, Bac, Moyenne, Villes, Budget, Statut, DureePref),
             classer_formation(Id, Moyenne, Categorie),
             Categorie \== 'Hors portée',
             calculer_score_complet(Id, Bac, Moyenne, Notes, Interets, Villes, Statut, Score)
@@ -746,12 +782,15 @@ prendre_premiers(N, [H|T], [H|Reste]) :-
 
 % Afficher le Top N avec explications complètes
 recommander_profil(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, TopN) :-
+    recommander_profil(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, indifferent, TopN).
+
+recommander_profil(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, DureePref, TopN) :-
     format('~n==============================================================================~n'),
     format('   SYSTÈME EXPERT D\'ORIENTATION POST-BAC : TOP ~w RECOMMANDATIONS~n', [TopN]),
     format('==============================================================================~n'),
-    obtenir_recommandations(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, TopN, Recommandations),
+    obtenir_recommandations(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, DureePref, TopN, Recommandations),
     (Recommandations == [] ->
-        format('Aucune formation ne correspond exactement à vos critères. Essayez d\'élargir votre budget ou vos villes.~n')
+        format('Aucune formation ne correspond exactement à vos critères. Essayez d\'élargir votre budget, votre durée ou vos villes.~n')
     ;
         afficher_liste_recommandations(Recommandations, 1, Bac, Moyenne, Notes, Interets, Villes)
     ).
@@ -765,10 +804,13 @@ afficher_liste_recommandations([score_formation(Score, Id, _Nom, Cat)|Reste], Ra
 
 % Recommandation basée sur le profil dynamique enregistré
 recommander(TopN) :-
+    profil_courant(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, DureePref), !,
+    recommander_profil(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, DureePref, TopN).
+recommander(TopN) :-
     profil_courant(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut), !,
-    recommander_profil(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, TopN).
+    recommander_profil(Bac, Moyenne, Notes, Interets, Villes, Budget, Statut, indifferent, TopN).
 recommander(_) :-
-    format('Erreur : Aucun profil utilisateur n\'a été défini. Utilisez definir_profil/7 ou lancer_conseiller.~n').
+    format('Erreur : Aucun profil utilisateur n\'a été défini. Utilisez definir_profil/7, definir_profil/8 ou lancer_conseiller.~n').
 
 % --- 9. Mode Interactif Console (Questionnaire Dynamique) ---
 lancer_conseiller :-
@@ -808,14 +850,21 @@ lancer_conseiller :-
     % Saisie de la préférence statut
     format('~nPréférence d\'établissement (public, prive, ou indifferent) ?~n> '),
     read(Statut),
+
+    % Saisie de la durée d\'études souhaitée
+    format('~nDurée d\'études souhaitée (indifferent, courte, moyenne, longue, ou max années ex: 3) ?~n> '),
+    read(DureePref),
     
     % Enregistrement et génération des recommandations
-    definir_profil(Bac, Moyenne, NotesMatieres, Interets, Villes, Budget, Statut),
+    definir_profil(Bac, Moyenne, NotesMatieres, Interets, Villes, Budget, Statut, DureePref),
     recommander(5).
 
 % --- 10. Export JSON pour Intégration IHM / Web ---
 recommander_json(Bac, Moyenne, NotesMatieres, Interets, Villes, Budget, Statut, TopN) :-
-    obtenir_recommandations(Bac, Moyenne, NotesMatieres, Interets, Villes, Budget, Statut, TopN, Recs),
+    recommander_json(Bac, Moyenne, NotesMatieres, Interets, Villes, Budget, Statut, indifferent, TopN).
+
+recommander_json(Bac, Moyenne, NotesMatieres, Interets, Villes, Budget, Statut, DureePref, TopN) :-
+    obtenir_recommandations(Bac, Moyenne, NotesMatieres, Interets, Villes, Budget, Statut, DureePref, TopN, Recs),
     findall(
         _{
             rang: Rang,

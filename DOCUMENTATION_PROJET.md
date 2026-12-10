@@ -38,7 +38,7 @@ knowledge_base.pl (100 faits Prolog formation/12)
 expert_system.pl (Moteur SWI-Prolog : filtrage strict, scoring 40/25/20/15, XAI JSON)
         ▲  subprocess (requêtes recommander_json/8 et diagnostiquer_json/6)
         │
-app.py (IHM Streamlit : filtres par série Bac, devoilement progressif 3 niveaux, diagnostic)
+app.py (IHM Streamlit : filtres Bac/durée/villes/budget, devoilement progressif 3 niveaux, diagnostic)
 ```
 
 Ce découplage garantit qu'aucune logique d'éligibilité, de calcul de score ou de classification n'est dupliquée en Python.
@@ -77,7 +77,7 @@ Un audit complet des programmes du Ministère de l'Éducation Nationale (MENPS /
 
 ## 4. Moteur d'Inférence, Règles et Scoring (Prolog)
 
-### 4.1 Filtrage strict avant classement (`est_eligible_profil/6`)
+### 4.1 Filtrage strict avant classement (`est_eligible_profil/7`)
 Une formation `Id` est éligible si et seulement si toutes les conditions conjonctives suivantes sont satisfaites :
 1. **Bac accepté :** `member(BacEleve, BacsAcceptes)` ou `member(toutes, BacsAcceptes)`.
 2. **Filtre géographique strict (`est_eligible_ville/2`) :**
@@ -85,9 +85,12 @@ Une formation `Id` est éligible si et seulement si toutes les conditions conjon
    - Sinon, `memberchk(Ville, VillesPref)` impose une logique OU stricte sur les villes sélectionnées, sans recommandation hors sélection.
 3. **Budget :** `BudgetEleve >= Frais`.
 4. **Statut juridique :** `StatutPref` vaut `indifferent` (`tout`) ou égale `Statut`.
-5. **Plancher sélectif :** Accès toujours ouvert si `ModeSelection == ouvert`, sinon `MoyenneEleve >= Seuil - 1.5`.
+5. **Durée d'études souhaitée (`est_eligible_duree/2`) :**
+   - `indifferent` / `tout` : toutes durées admises (`2 à 7 ans`).
+   - `courte` (`<= 3 ans`), `moyenne` (`4..5 ans`), `longue` (`>= 6 ans`), ou plafond entier `MaxAns`.
+6. **Plancher sélectif :** Accès toujours ouvert si `ModeSelection == ouvert`, sinon `MoyenneEleve >= Seuil - 1.5`.
 
-La compatibilité ascendante avec les appelants à 5 arguments est préservée via `est_eligible_profil/5` (délégant à `/6` avec `VillesPref = []`).
+La compatibilité ascendante avec les appelants à 5 et 6 arguments est préservée via `est_eligible_profil/5` et `est_eligible_profil/6` (délégant avec `VillesPref = []` et/ou `DureePref = indifferent`).
 
 ### 4.2 Modèle de scoring normalisé sur 100 points (`calculer_score_detaille/9`)
 Chaque formation éligible (hors catégorie `'Hors portée'`) est notée par sommation bornée dans `[0, 100]` de quatre composantes exactes :
@@ -118,16 +121,16 @@ Chaque formation éligible (hors catégorie `'Hors portée'`) est notée par som
 
 ## 5. Explicabilité (XAI) et Diagnostic d'Éligibilité
 
-- **Décomposition JSON (`recommander_json/8`) :** Retourne pour chaque recommandation `score_details` (`interets`, `academique_seuil`, `matieres_cles` avec `evaluees` / `manquantes`, `ville`), `interets_communs`, `points_forts`, `alertes`, `regles_appliquees` (trace des 6 règles activées par `expliquer_recommandation_regles/7`) et `repli`.
+- **Décomposition JSON (`recommander_json/9` et `/8`) :** Retourne pour chaque recommandation `score_details` (`interets`, `academique_seuil`, `matieres_cles` avec `evaluees` / `manquantes`, `ville`), `interets_communs`, `points_forts`, `alertes`, `regles_appliquees` (trace des 6 règles activées par `expliquer_recommandation_regles/7`) et `repli`.
 - **Repli pédagogique non circulaire (`suggerer_repli_contextuel/3`) :** Propose une alternative distincte couvrant les 33 types du CSV et tenant compte de la série du Bac.
-- **Diagnostic critère par critère (`diagnostiquer_ineligibilite/8` et `diagnostiquer_json/6`) :** Vérifie indépendamment `bac`, `ville`, `budget`, `statut` et `seuil` (tout en conservant `/7` et `/5` sans filtre ville pour la rétrocompatibilité).
+- **Diagnostic critère par critère (`diagnostiquer_ineligibilite/9` et `diagnostiquer_json/7`) :** Vérifie indépendamment `bac`, `ville`, `budget`, `statut`, `duree` et `seuil` (tout en conservant `/7` & `/8` et `/5` & `/6` pour la rétrocompatibilité).
 
 ---
 
 ## 6. Interface Utilisateur Streamlit (Dévoilement Progressif)
 
 L'interface [app.py](file:///C:/Users/Nouaman/Documents/M1/found_IA/projet_F-IA/Syst-me-Expert-d-Orientation-Universitaire-des-Bacheliers/app.py) suit un modèle à trois niveaux et trois onglets sans profils de démonstration préremplis :
-- **Barre latérale :** Série du Bac, moyenne générale, notes de l'examen national uniquement, notes complémentaires Régional/CC strictement filtrées par série, centres d'intérêt, villes acceptées, budget, statut et nombre de résultats.
+- **Barre latérale :** Série du Bac, moyenne générale, notes de l'examen national uniquement, notes complémentaires Régional/CC strictement filtrées par série, centres d'intérêt, villes acceptées, budget, statut, durée d'études souhaitée et nombre de résultats.
 - **Onglet 1 (`Recommandations`) :**
   - Mode `Classement par score (Top N)` ou `Portefeuille équilibré (Sûr / Réaliste / Ambitieux)` (réorganisation des résultats Prolog sans recalcul).
   - État vide explicite lorsque la sélection géographique ne contient aucune formation compatible (`"Aucune formation ne correspond à votre profil dans les villes sélectionnées."`).
@@ -141,7 +144,7 @@ L'interface [app.py](file:///C:/Users/Nouaman/Documents/M1/found_IA/projet_F-IA/
 
 ## 7. Validation Expérimentale et Plan de Tests
 
-La suite automatisée [tests/test_expert_system.py](file:///C:/Users/Nouaman/Documents/M1/found_IA/projet_F-IA/Syst-me-Expert-d-Orientation-Universitaire-des-Bacheliers/tests/test_expert_system.py) regroupe **37 tests** couvrant :
+La suite automatisée [tests/test_expert_system.py](file:///C:/Users/Nouaman/Documents/M1/found_IA/projet_F-IA/Syst-me-Expert-d-Orientation-Universitaire-des-Bacheliers/tests/test_expert_system.py) regroupe **39 tests** couvrant :
 - **Intégrité CSV et génération KB :** 100 lignes sans valeurs nulles, domaines valides et exécution de `build_kb.py`.
 - **Phase 1 & 2 (exactitude et XAI) :** Synonymes sans double comptage, budget `1000` DH vs `0` DH, repli non circulaire sur les 100 formations, alignement éligibilité/catégorisation, protection matières manquantes, bornes exactes `40/25/20/15 = 100`, rétrocompatibilité des prédicats hérités et diagnostic `diagnostiquer_ineligibilite`.
 - **Phase 3 & 3.1 (UI Streamlit `AppTest` & filtre ville strict) :** Absence des presets démo, 3 onglets, devoilement progressif replié par défaut, mode portefeuille équilibré, diagnostic inéligible/hors Top N/affiché, filtre mono-ville et multi-ville strict sans fuite géographique, état vide en ville contrainte.

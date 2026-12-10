@@ -97,22 +97,22 @@ def _run_prolog_json(query: str, expect_list: bool = True):
         return [] if expect_list else None
 
 @st.cache_data(show_spinner=False)
-def recommander(bac, moyenne, notes_t, interets_t, villes_t, budget, statut, top_n):
+def recommander(bac, moyenne, notes_t, interets_t, villes_t, budget, statut, duree_pref, top_n):
     notes_pl    = "[" + ", ".join(f"[{m}, {float(n):.1f}]" for m, n in notes_t) + "]"
     interets_pl = "[" + ", ".join(interets_t) + "]"
     villes_pl   = "[" + ", ".join(villes_t) + "]"
     query = (
         f"recommander_json({bac}, {moyenne:.2f}, {notes_pl}, {interets_pl}, "
-        f"{villes_pl}, {budget}, {statut}, {top_n}), halt."
+        f"{villes_pl}, {budget}, {statut}, {duree_pref}, {top_n}), halt."
     )
     return _run_prolog_json(query, expect_list=True)
 
 @st.cache_data(show_spinner=False)
-def diagnostiquer(formation_id, bac, moyenne, villes_t, budget, statut):
+def diagnostiquer(formation_id, bac, moyenne, villes_t, budget, statut, duree_pref):
     villes_pl = "[" + ", ".join(villes_t) + "]"
     query = (
         f"diagnostiquer_json({int(formation_id)}, {bac}, {moyenne:.2f}, "
-        f"{villes_pl}, {budget}, {statut}), halt."
+        f"{villes_pl}, {budget}, {statut}, {duree_pref}), halt."
     )
     return _run_prolog_json(query, expect_list=False)
 
@@ -127,11 +127,19 @@ def badge_html(cat):
     cls  = {"Sûr": "badge-sur", "Réaliste": "badge-real", "Ambitieux": "badge-ambi"}.get(cat, "badge-real")
     return f'<span class="badge {cls}">{cat}</span>'
 
-def export_md(resultats, bac_nom, moyenne, interets, villes, budget, statut):
+DUREES_PREF = {
+    "indifferent": "Indifférente (2 à 7 ans)",
+    "courte": "Courte (2 à 3 ans)",
+    "moyenne": "Moyenne (4 à 5 ans)",
+    "longue": "Longue (6 à 7 ans)",
+}
+
+def export_md(resultats, bac_nom, moyenne, interets, villes, budget, statut, duree_pref="indifferent"):
     lines = [
         "# Fiche d'orientation post-bac",
         f"**Bac :** {bac_nom}  |  **Moyenne :** {moyenne:.2f}/20  |  "
-        f"**Budget :** {budget:,} DH  |  **Statut :** {statut}",
+        f"**Budget :** {budget:,} DH  |  **Statut :** {statut}  |  "
+        f"**Durée :** {DUREES_PREF.get(duree_pref, duree_pref)}",
         f"**Villes :** {', '.join(VILLES.get(v, v) for v in villes) or 'toutes'}  |  "
         f"**Intérêts :** {', '.join(INTERETS.get(i, i) for i in interets) or '—'}",
         "",
@@ -578,10 +586,11 @@ def render_diagnostic_panel(
     villes_t: tuple,
     budget: int,
     statut: str,
+    duree_pref: str,
     top_n: int,
     view_mode: str,
 ):
-    """Panneau interactif « Pourquoi pas cette formation ? » basé sur diagnostiquer_json/6."""
+    """Panneau interactif « Pourquoi pas cette formation ? » basé sur diagnostiquer_json/7."""
     with st.expander(
         "Pourquoi pas cette formation ? — Diagnostic d'éligibilité",
         expanded=False,
@@ -603,7 +612,7 @@ def render_diagnostic_panel(
             format_func=lambda fid: labels_by_id[fid],
             key="diag_formation_id",
         )
-        diag = diagnostiquer(diag_id, bac, moyenne, villes_t, budget, statut)
+        diag = diagnostiquer(diag_id, bac, moyenne, villes_t, budget, statut, duree_pref)
         if not diag:
             st.error("Impossible de récupérer le diagnostic depuis SWI-Prolog.")
             return
@@ -650,6 +659,7 @@ st.session_state.setdefault("moy", 15.5)
 st.session_state.setdefault("villes", ["casablanca", "rabat"])
 st.session_state.setdefault("budget", 1000)
 st.session_state.setdefault("statut", "public")
+st.session_state.setdefault("duree_pref", "indifferent")
 st.session_state.setdefault("top_n", 5)
 
 with st.sidebar:
@@ -724,7 +734,7 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
-    st.markdown("**Budget & statut**")
+    st.markdown("**Budget, statut & durée**")
     c1, c2 = st.columns(2)
     with c1:
         budget = st.number_input(
@@ -744,6 +754,18 @@ with st.sidebar:
                                                      "indifferent":"Indifférent"}[s],
                               key="statut")
 
+    duree_pref = st.selectbox(
+        "Durée d'études souhaitée",
+        list(DUREES_PREF.keys()),
+        format_func=lambda d: {
+            "indifferent": "Indifférente (2 à 7 ans)",
+            "courte": "Courte (2 à 3 ans — BTS, ISTA, EST, Licence, FST)",
+            "moyenne": "Moyenne (4 à 5 ans — Ingénieur, ENCG, ENSAD)",
+            "longue": "Longue (6 à 7 ans — Médecine, Dentaire, Architecture, IAV)",
+        }[d],
+        key="duree_pref",
+    )
+
     top_n = st.slider("Nombre de résultats", 3, 10, key="top_n")
 
     if st.button("Recalculer", width="stretch"):
@@ -757,7 +779,7 @@ notes_t   = tuple((m, float(notes[m])) for m in notes)
 interets_t = tuple(interets)
 villes_t   = tuple(villes)
 
-pool = recommander(bac, moyenne, notes_t, interets_t, villes_t, budget, statut, 100)
+pool = recommander(bac, moyenne, notes_t, interets_t, villes_t, budget, statut, duree_pref, 100)
 resultats = pool[:top_n]
 df_formations = load_formations_df()
 
@@ -767,7 +789,7 @@ df_formations = load_formations_df()
 st.markdown("## Orientation post-bac au Maroc")
 st.caption(
     f"Bac **{BACS[bac]}** · moyenne **{moyenne:.2f}/20** · "
-    f"budget **{budget:,} DH** · statut **{statut}**"
+    f"budget **{budget:,} DH** · statut **{statut}** · durée **{DUREES_PREF[duree_pref]}**"
 )
 st.markdown('<hr class="thin">', unsafe_allow_html=True)
 
@@ -803,7 +825,7 @@ with tab_res:
         else:
             st.warning(
                 "Aucune formation ne correspond aux contraintes sélectionnées "
-                "(bac, budget, statut et seuil d'admission)."
+                "(bac, budget, statut, durée et seuil d'admission)."
             )
         displayed_items = []
     else:
@@ -835,7 +857,7 @@ with tab_res:
         with col_dl:
             st.download_button(
                 "Télécharger la fiche",
-                data=export_md(export_items, BACS[bac], moyenne, interets, villes, budget, statut),
+                data=export_md(export_items, BACS[bac], moyenne, interets, villes, budget, statut, duree_pref),
                 file_name="orientation.md",
                 mime="text/markdown",
                 width="stretch",
@@ -860,7 +882,7 @@ with tab_res:
 
     displayed_ids = {item["id"] for item in displayed_items}
     render_diagnostic_panel(
-        df_formations, pool, displayed_ids, bac, moyenne, villes_t, budget, statut, top_n, view_mode
+        df_formations, pool, displayed_ids, bac, moyenne, villes_t, budget, statut, duree_pref, top_n, view_mode
     )
 
 
@@ -870,7 +892,7 @@ with tab_comment:
     st.markdown("""
 L'orientation repose sur un moteur à règles logiques (**SWI-Prolog**) qui évalue votre dossier en quatre étapes :
 
-1. **Filtrage strict de vos contraintes** — Seules les formations compatibles avec votre série de bac, les villes sélectionnées (ou toutes les villes si aucune n'est choisie), votre budget annuel, votre préférence public/privé et le seuil minimal sont retenues.
+1. **Filtrage strict de vos contraintes** — Seules les formations compatibles avec votre série de bac, les villes sélectionnées (ou toutes les villes si aucune n'est choisie), votre budget annuel, votre préférence public/privé, la durée d'études souhaitée et le seuil minimal sont retenues.
 2. **Score de compatibilité (/100)** — Chaque formation éligible est notée selon vos centres d'intérêt (**40 pts**), votre marge par rapport au seuil (**25 pts**), vos notes dans les matières clés (**20 pts**) et la localisation (**15 pts**).
 3. **Catégorie de risque** — Les recommandations sont classées en **Sûr**, **Réaliste** ou **Ambitieux** pour composer un portefeuille équilibré.
 4. **Explications transparentes** — Chaque recommandation détaille ses atouts, les matières manquantes ou fragiles, une piste de repli et un diagnostic d'éligibilité.
@@ -878,10 +900,10 @@ L'orientation repose sur un moteur à règles logiques (**SWI-Prolog**) qui éva
 
     with st.expander("Détails techniques (Moteur Prolog)", expanded=False, key="tech_prolog_exp"):
         st.markdown("""
-- **Éligibilité (`est_eligible_profil/6`)** : vérifie de manière conjonctive le bac accepté, l'appartenance stricte de la ville (`est_eligible_ville/2`, liste vide = toutes villes), le budget (`Budget >= Frais`), le statut et le plancher sélectif (`Moyenne >= Seuil - 1,5` hors filières à accès ouvert).
+- **Éligibilité (`est_eligible_profil/7`)** : vérifie de manière conjonctive le bac accepté, l'appartenance stricte de la ville (`est_eligible_ville/2`, liste vide = toutes villes), le budget (`Budget >= Frais`), le statut, la durée souhaitée (`est_eligible_duree/2`) et le plancher sélectif (`Moyenne >= Seuil - 1,5` hors filières à accès ouvert).
 - **Décomposition du score (`calculer_score_detaille/9`)** : somme bornée dans `[0, 100]` de quatre composantes exactes — intérêts (`0..40`, avec table de synonymes `synonyme_interet/2`), seuil et sélectivité (`0..25`), matières clés (`0..20`, moyenne pondérée plafonnée à `<= 9/20` si aucune matière clé n'est renseignée) et ville (`15` si ville acceptée, `10` si indifférent).
 - **Catégorisation (`evaluer_categorie/5`)** : **Sûr** (`accès ouvert`, filière courte à `>= +0,5 pt` ou sélective hors concours dès `+2,5 pts`), **Ambitieux** (`concours` / très sélective admissible dès `-1,5 pt`, ou `-1,5 <= écart < +0,8 pt`), **Réaliste** (`écart >= +0,8 pt` hors cas précédents).
-- **Diagnostic et repli (`diagnostiquer_ineligibilite/8`, `suggerer_repli_contextuel/3`)** : explique toute exclusion critère par critère (`bac`, `ville`, `budget`, `statut`, `seuil`) et propose une filière alternative distincte adaptée au profil.
+- **Diagnostic et repli (`diagnostiquer_ineligibilite/9`, `suggerer_repli_contextuel/3`)** : explique toute exclusion critère par critère (`bac`, `ville`, `budget`, `statut`, `duree`, `seuil`) et propose une filière alternative distincte adaptée au profil.
 """)
 
 

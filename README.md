@@ -11,14 +11,14 @@
 Ce projet implémente un **système expert hybride (SWI-Prolog + Streamlit)** d'aide à l'orientation post-baccalauréat au Maroc. Le moteur symbolique en Prolog constitue la source unique de vérité pour l'éligibilité, le classement, le scoring et l'explicabilité (XAI) sur une base de **100 formations réelles réparties dans 24 villes du Maroc**.
 
 ### Points clés de l'architecture
-- **Filtrage strict avant classement (`est_eligible_profil/6`) :** Série du Bac acceptée, appartenance stricte aux villes sélectionnées (`est_eligible_ville/2` en logique OU ; liste vide = toutes les villes), budget maximal, préférence `public` / `prive` / `indifferent` et plancher d'admissibilité (`Moyenne >= Seuil - 1,5` pour les filières sélectives). Rétrocompatibilité préservée avec `est_eligible_profil/5`.
+- **Filtrage strict avant classement (`est_eligible_profil/7`) :** Série du Bac acceptée, appartenance stricte aux villes sélectionnées (`est_eligible_ville/2` en logique OU ; liste vide = toutes les villes), budget maximal, préférence `public` / `prive` / `indifferent`, durée d'études souhaitée (`est_eligible_duree/2` : `indifferent`, `courte` $\le 3$ ans, `moyenne` $4$–$5$ ans, `longue` $\ge 6$ ans ou plafond entier) et plancher d'admissibilité (`Moyenne >= Seuil - 1,5` pour les filières sélectives). Rétrocompatibilité préservée avec `est_eligible_profil/5` et `/6`.
 - **Scoring normalisé sur 100 points (`calculer_score_detaille/9`) :**
   - **Centres d'intérêt & débouchés :** `0 à 40 pts` (avec taxonomie de synonymes `synonyme_interet/2`).
   - **Positionnement académique & sélectivité :** `0 à 25 pts`.
   - **Maîtrise des matières clés :** `0 à 20 pts` (plafonné sous la base neutre à `<= 9/20` si aucune matière clé n'est évaluée, sans équivalence implicite).
   - **Localisation :** `15 pts` si la ville fait partie des villes choisies, `10 pts` si aucune contrainte géographique n'est imposée.
 - **Catégorisation (`evaluer_categorie/5`) :** `Sûr`, `Réaliste`, `Ambitieux` et `Hors portée`.
-- **Explicabilité (XAI) et diagnostic :** Trace des 6 règles appliquées (`expliquer_recommandation_regles/7`), alternative de repli contextuelle non circulaire (`suggerer_repli_contextuel/3`) et diagnostic d'éligibilité/exclusion par critère (`diagnostiquer_json/6` et `diagnostiquer_json/5`).
+- **Explicabilité (XAI) et diagnostic :** Trace des 6 règles appliquées (`expliquer_recommandation_regles/7`), alternative de repli contextuelle non circulaire (`suggerer_repli_contextuel/3`) et diagnostic d'éligibilité/exclusion par critère (`diagnostiquer_json/7`, `/6` et `/5`).
 - **Conformité aux programmes du Bac marocain :** Matières authentiques et isolées par série (ex. `Physique-Chimie` unifiée, aucune `Informatique` ni `Français` dans les épreuves nationales du Bac ; `Français` retiré totalement de Bac SPC et déplacé dans les matières complémentaires Régional/CC pour les autres séries).
 - **Interface progressive (Streamlit) :** Vue directe des résultats essentiels (Niveau 1), détails de score et vigilance repliés (Niveau 2), trace Prolog avancée repliée (Niveau 3), graphique comparatif `40/25/20/15`, mode classement Top N ou portefeuille équilibré, panneau de diagnostic interactif et catalogue filtrable des 100 formations.
 
@@ -36,7 +36,7 @@ Ce projet implémente un **système expert hybride (SWI-Prolog + Streamlit)** d'
 ├── run.bat                     # Lanceur rapide Windows (vérification Python/SWI-Prolog + Streamlit)
 ├── requirements.txt            # Dépendances Python (streamlit, pandas, altair, pytest)
 ├── tests/
-│   └── test_expert_system.py   # Suite de 37 tests unitaires, Prolog et UI (AppTest)
+│   └── test_expert_system.py   # Suite de 39 tests unitaires, Prolog et UI (AppTest)
 ├── DOCUMENTATION_PROJET.md     # Documentation technique et scientifique complète
 └── README.md                   # Guide d'utilisation et de livraison
 ```
@@ -95,7 +95,7 @@ Exemple de requête directe en Prolog :
 # Vérification statique SWI-Prolog
 swipl -s expert_system.pl -g "check, halt."
 
-# Suite complète (37 tests : données CSV, Prolog, Phase 1/2/3/3.1, programmes Bac et UI AppTest)
+# Suite complète (39 tests : données CSV, Prolog, Phase 1/2/3/3.1, durée souhaitée, programmes Bac et UI AppTest)
 pytest tests/test_expert_system.py -v
 ```
 

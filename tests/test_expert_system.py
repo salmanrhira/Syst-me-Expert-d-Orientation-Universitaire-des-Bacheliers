@@ -897,3 +897,67 @@ class TestDataAccuracyMoroccanBacAndInstitutions:
         )
         recs_berkane = json.loads(raw_berkane[raw_berkane.find("["):raw_berkane.rfind("]") + 1])
         assert [r["id"] for r in recs_berkane] == [54]
+
+
+class TestStudyDurationPreference:
+    """Tests de non-régression : prise en compte de la durée d'études souhaitée en Prolog et Streamlit."""
+
+    @pytest.fixture(autouse=True)
+    def check_swipl(self):
+        result = shutil.which(SWIPL_PATH)
+        if not result and not Path(SWIPL_PATH).exists():
+            pytest.skip("SWI-Prolog n'est pas installé ou accessible dans le PATH.")
+
+    def _run_prolog(self, goal: str) -> str:
+        cmd = [SWIPL_PATH, "-q", "-s", str(EXPERT_PL_PATH), "-g", goal]
+        proc = subprocess.run(cmd, cwd=str(BASE_DIR), capture_output=True, text=True, encoding="utf-8")
+        assert proc.returncode == 0, f"Erreur Prolog : {proc.stderr}"
+        return proc.stdout.strip()
+
+    def test_prolog_duration_filtering_and_backward_compatibility(self):
+        """Vérifie courte (<=3), moyenne (4..5), longue (>=6), max ans et compatibilité /5, /6, /8."""
+        queries = {
+            "courte": "recommander_json(sm, 16.5, [[maths, 17], [physique_chimie, 16]], [genie_logiciel], [casablanca, rabat], 1000, public, courte, 30), halt.",
+            "moyenne": "recommander_json(sm, 16.5, [[maths, 17], [physique_chimie, 16]], [genie_logiciel], [casablanca, rabat], 1000, public, moyenne, 30), halt.",
+            "longue": "recommander_json(spc, 16.5, [[svt, 17], [physique_chimie, 16]], [medecine_generale], [casablanca, rabat], 1000, public, longue, 30), halt.",
+            "max3": "recommander_json(sm, 16.5, [[maths, 17]], [genie_logiciel], [casablanca, rabat], 1000, public, 3, 30), halt.",
+        }
+        res = {}
+        for k, q in queries.items():
+            raw = self._run_prolog(q)
+            res[k] = json.loads(raw[raw.find("["):raw.rfind("]") + 1])
+            assert len(res[k]) > 0, f"Aucune formation retournée pour durée={k}"
+
+        assert all(r["duree"] <= 3 for r in res["courte"])
+        assert all(4 <= r["duree"] <= 5 for r in res["moyenne"])
+        assert all(r["duree"] >= 6 for r in res["longue"])
+        assert all(r["duree"] <= 3 for r in res["max3"])
+
+        # Diagnostic /7 rejette ENSA Marrakech (5 ans) si durée souhaitée = courte, mais /5 et /6 restent compatibles
+        raw_d7 = self._run_prolog("diagnostiquer_json(1, sm, 16.5, [marrakech], 1000, public, courte), halt.")
+        d7 = json.loads(raw_d7[raw_d7.find("{"):raw_d7.rfind("}") + 1])
+        assert d7["eligible"] is False
+        assert [r["critere"] for r in d7["raisons"]] == ["duree"]
+
+        raw_d6 = self._run_prolog("diagnostiquer_json(1, sm, 16.5, [marrakech], 1000, public), halt.")
+        d6 = json.loads(raw_d6[raw_d6.find("{"):raw_d6.rfind("}") + 1])
+        assert d6["eligible"] is True
+
+    def test_streamlit_duration_widget_filters_and_diagnoses(self):
+        """Vérifie le filtre 'Durée d'études souhaitée' dans Streamlit et son interaction avec le diagnostic."""
+        at = AppTest.from_file(str(BASE_DIR / "app.py"), default_timeout=20).run()
+        assert not at.exception
+        assert at.selectbox(key="duree_pref").value == "indifferent"
+
+        # Passe à 'courte' (2 à 3 ans) : toutes les formations affichées doivent avoir duree <= 3 ans
+        at.selectbox(key="duree_pref").select("courte").run()
+        assert not at.exception
+        meta_rows = "\n".join(m.value for m in at.markdown if "ans ·" in m.value)
+        assert "2 ans ·" in meta_rows or "3 ans ·" in meta_rows
+        assert "5 ans ·" not in meta_rows
+
+        # Diagnostiquer ID 38 (ENSAM Casablanca, 5 ans) sous 'courte' -> exclue pour durée incompatible
+        at.selectbox(key="diag_formation_id").select(38).run()
+        assert not at.exception
+        assert any("exclue" in e.value for e in at.error)
+        assert any("Durée des études" in m.value for m in at.markdown)
